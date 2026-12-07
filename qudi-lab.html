@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#efe7d8">
+<title>OppenFynn QuDi Lab — interactive quantum simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --paper:#efe7d8; --card:#f8f3e7; --card2:#f2ebdb; --ink:#1f2a37; --muted:#6b6557; --line:#d9ceb7;
+  --teal:#1f6f78; --amber:#c8782a; --plum:#8a4f7d; --rose:#b4476b; --ok:#2f7d4f;
+  --serif:'Fraunces',Georgia,serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace; --sans:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--teal)}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:8px 12px;z-index:100}
+.skip:focus{left:8px;top:8px}
+header.top{position:sticky;top:0;z-index:50;background:rgba(239,231,216,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.brand{font:700 20px var(--serif);letter-spacing:-.01em;display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none}
+.brand svg{width:24px;height:24px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:14px;padding:6px 11px;border-radius:999px}
+nav a:hover{background:rgba(31,42,55,.08)}
+main{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+h1{font:700 clamp(28px,4vw,40px)/1.1 var(--serif);letter-spacing:-.02em;margin:6px 0 8px}
+h2{font:700 28px/1.15 var(--serif);letter-spacing:-.015em;margin:0 0 6px}
+h3{font:600 17px var(--serif);margin:0 0 6px}
+.lede{color:var(--muted);max-width:62ch;margin:0 0 18px}
+.sec{margin-top:64px;scroll-margin-top:70px}
+.num{font:500 13px var(--mono);color:var(--amber);letter-spacing:.08em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;transition:background .15s,border-color .15s}
+.btn:hover{background:#fff;border-color:#b9ab8c}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.pri:hover{background:#18595f}
+.btn:focus-visible,.cell:focus-visible,.opt:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+/* stage */
+.stage-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:16px}
+.stage{position:relative;height:430px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#fbf7ec 0%,#efe6d2 100%)}
+#bloch{position:absolute;inset:0;cursor:grab;touch-action:pan-y}
+#bloch:active{cursor:grabbing}
+#bloch canvas{display:block;width:100%;height:100%}
+.tools{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:2;pointer-events:none}
+.tools>*{pointer-events:auto}
+.hint{position:absolute;left:14px;bottom:10px;font:12px var(--mono);color:var(--muted);z-index:2;pointer-events:none}
+.insp{padding:18px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.coords{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.coord{background:var(--card2);border-radius:10px;padding:8px 10px}
+.coord b{display:block;font:500 11px var(--mono);color:var(--muted);letter-spacing:.06em}
+.coord span{font:600 18px var(--mono)}
+.pbar{height:12px;background:var(--card2);border-radius:6px;overflow:hidden;display:flex}
+.pbar i{display:block;height:100%}
+.state-name{font:600 22px var(--serif)}
+.tag{display:inline-block;font:500 11.5px var(--mono);padding:3px 8px;border-radius:999px;background:#e5efe9;color:var(--ok)}
+.tag.mix{background:#f6e6d2;color:#9a5a17}
+.small{font-size:13px;color:var(--muted)}
+/* workbench */
+.missions{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.mchip{position:relative}
+.mchip.done::after{content:'✓';position:absolute;right:-4px;top:-6px;width:17px;height:17px;border-radius:50%;background:var(--ok);color:#fff;font-size:11px;display:grid;place-items:center}
+.mission{padding:14px 16px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.mission .st{font:600 12px var(--mono);padding:4px 10px;border-radius:999px;background:#eee4cf;color:var(--muted)}
+.mission .st.ok{background:#dcefe3;color:var(--ok)}
+.bench{padding:14px 16px 10px}
+.bench-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.sep{width:1px;height:22px;background:var(--line)}
+.pal{display:flex;gap:5px}
+.gbtn{width:40px;height:36px;border-radius:9px;border:1.5px solid transparent;color:#fff;font:600 14px var(--mono)}
+.gbtn[data-g=H]{background:var(--amber)}
+.gbtn[data-g=X],.gbtn[data-g=Y],.gbtn[data-g=Z]{background:var(--teal)}
+.gbtn[data-g=S],.gbtn[data-g=T]{background:var(--plum)}
+.gbtn[data-g=CX]{background:var(--ink);width:52px}
+.gbtn.sel{outline:3px solid rgba(31,42,55,.28);outline-offset:2px;border-color:#fff}
+.circ-wrap{overflow-x:auto;background:#fbf7ec;border:1px solid var(--line);border-radius:10px;padding:4px}
+svg.circ{display:block}
+svg.circ .cell{fill:transparent;cursor:pointer}
+svg.circ .cell:hover{fill:rgba(31,111,120,.1)}
+.scrub{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.scrub input[type=range]{flex:1;min-width:160px;accent-color:var(--teal)}
+.mono{font-family:var(--mono)}
+.results{display:grid;grid-template-columns:1fr;gap:6px;margin-top:14px;padding:14px 16px}
+.rhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.srow{display:grid;grid-template-columns:62px minmax(80px,1fr) 52px 128px;gap:10px;align-items:center;font:13px var(--mono)}
+.srow.zero{opacity:.38}
+.bars{position:relative;height:16px;background:var(--card2);border-radius:4px}
+.bars .pb{position:absolute;left:0;top:0;height:100%;background:var(--teal);border-radius:4px;opacity:.85}
+.bars .mb{position:absolute;left:0;bottom:0;height:5px;background:var(--amber);border-radius:0 3px 3px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px}
+@media(max-width:640px){.srow{grid-template-columns:50px 1fr 46px;}.srow .amp{display:none}}
+/* lesson */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.lesson{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:16px}
+.lesson .body{padding:20px 22px}
+.lesson .body p{margin:0 0 12px;max-width:64ch}
+.eq{font:500 15px var(--mono);background:var(--card2);border-radius:8px;padding:8px 12px;display:inline-block;margin:0 0 12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px var(--mono);letter-spacing:.05em;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+.gates td:first-child{font:600 15px var(--mono);white-space:nowrap}
+/* quiz */
+.quiz{padding:22px;max-width:760px}
+.qprog{display:flex;gap:5px;margin-bottom:14px}
+.qprog i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.qprog i.done{background:var(--teal)} .qprog i.cur{background:var(--amber)}
+.qtext{font:600 20px/1.3 var(--serif);margin:0 0 14px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:#fffdf7;border-radius:10px;padding:10px 14px;font-size:14.5px}
+.opt:hover:not(:disabled){border-color:var(--teal)}
+.opt.bad{border-color:var(--rose);background:#f8e6ea}
+.opt.good{border-color:var(--ok);background:#e2f1e8}
+.expl{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--card2);font-size:14px}
+.score{font:700 44px var(--serif)}
+/* compare */
+.cmp{overflow-x:auto}
+.cmp table{min-width:880px}
+.cmp tbody tr{cursor:pointer}
+.cmp tbody tr:hover{background:#fffaf0}
+.cmp tbody tr.sel{background:#e7efe9}
+.cmp td:first-child{font-weight:600}
+.detail{padding:16px 18px;margin-top:14px}
+footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:99}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:900px){.stage-grid,.lesson{grid-template-columns:1fr}.stage{height:360px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ---- QML modules ---- */
+.static tbody tr{cursor:default}.static tbody tr:hover{background:transparent}
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;margin-top:16px}
+.mini{padding:16px 18px}
+.mini h3{margin-bottom:4px}
+.mini input[type=range]{width:100%;accent-color:var(--teal)}
+.row2{display:grid;grid-template-columns:auto 1fr 38px;gap:8px;align-items:center;font:12.5px var(--mono)}
+.srow2{display:grid;grid-template-columns:58px 1fr 104px;gap:8px;align-items:center;font:12.5px var(--mono);margin-top:6px}
+.note{padding:16px 18px;margin-top:16px;border-left:4px solid var(--amber)}
+.note ul{margin:6px 0 0;padding-left:20px}.note li{margin:3px 0}
+.pad{padding:16px 18px}
+.ctrls{display:flex;gap:14px 20px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.ctrls label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
+.ctrls b{font:600 12.5px var(--mono);color:var(--ink);min-width:30px}
+.ctrls select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:#fffdf7;color:var(--ink)}
+.ctrls input[type=range]{width:110px;accent-color:var(--teal)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.two figure{margin:0}.two figcaption{font-size:12.5px;color:var(--muted);margin-top:5px}
+canvas.pl{width:100%;height:auto;max-width:440px;display:block;border:1px solid var(--line);border-radius:10px;background:#fbf7ec}
+.tag.off{background:var(--card2);color:var(--muted)}
+#kStats,#vStats{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+pre.circ-txt{font:12.5px/1.5 var(--mono);background:var(--card2);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:12px 0 0}
+
+/* ---- logo + new modules ---- */
+img.org{height:36px;width:auto;mix-blend-mode:multiply;display:block}
+.top-in .org{padding-left:18px;border-left:1px solid var(--line)}
+footer .org{height:38px;margin-bottom:10px}
+@media(max-width:760px){.top-in .org{display:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#workbench">Skip to workbench</a>
+<header class="top"><div class="top-in">
+  <a class="brand" href="#stage" data-nav="stage"><svg viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/><path d="M12 3v18"/><circle cx="17" cy="7" r="2" fill="#c8782a" stroke="none"/></svg>QuDi Lab</a>
+  <img class="org" src="data:image/png;base64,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" alt="OppenFynn Innovation Labs" width="168" height="38">
+  <nav aria-label="Sections">
+    <a href="#stage" data-nav="stage">Bloch sphere</a>
+    <a href="#workbench" data-nav="workbench">Workbench</a>
+    <a href="#lesson" data-nav="lesson">Lesson</a>
+    <a href="#quiz" data-nav="quiz">Quiz</a>
+    <a href="#compare" data-nav="compare">Compare</a>
+    <a href="#qml-math" data-nav="qml-math">QML maths</a>
+    <a href="#qml-kernel" data-nav="qml-kernel">Kernels</a>
+    <a href="#qml-vqc" data-nav="qml-vqc">Classifier</a>
+    <a href="#qml-born" data-nav="qml-born">Born machine</a>
+    <a href="#qml-pca" data-nav="qml-pca">qPCA</a>
+  </nav>
+</div></header>
+
+<main id="stage" style="scroll-margin-top:70px">
+  <div class="num">QUBIT + DIRAC · QUANTUM, HANDS ON</div>
+  <h1>See a qubit. Wire a circuit. Run it.</h1>
+  <p class="lede">Build circuits of up to four qubits and watch the state move on a 3D Bloch sphere. Everything runs in your browser on a real statevector simulator, so the amplitudes you see are the actual maths.</p>
+
+  <div class="stage-grid">
+    <div class="card stage">
+      <div class="tools" id="viewtools">
+        <button class="btn on" data-view="tq">3/4</button>
+        <button class="btn" data-view="top">Top</button>
+        <button class="btn" data-view="front">Front</button>
+        <button class="btn" data-view="side">Side</button>
+        <button class="btn on" id="rotBtn" aria-pressed="true">Rotate</button>
+        <button class="btn on" id="lblBtn" aria-pressed="true">Labels</button>
+        <button class="btn pri" id="replayBtn">▶ Replay circuit</button>
+      </div>
+      <div id="bloch" aria-label="3D Bloch sphere showing the selected qubit's state"></div>
+      <div class="hint">drag to rotate · ctrl+scroll or pinch to zoom</div>
+    </div>
+    <div class="card insp" aria-live="polite">
+      <div><div class="num">QUBIT INSPECTOR</div><div class="state-name" id="stName">|0⟩</div></div>
+      <div class="chips" id="qsel" role="group" aria-label="Choose qubit"></div>
+      <div class="coords">
+        <div class="coord"><b>X</b><span id="cx">0.00</span></div>
+        <div class="coord"><b>Y</b><span id="cy">0.00</span></div>
+        <div class="coord"><b>Z</b><span id="cz">1.00</span></div>
+      </div>
+      <div>
+        <div class="small mono" style="display:flex;justify-content:space-between"><span>P(0) <b id="p0">100%</b></span><span>P(1) <b id="p1">0%</b></span></div>
+        <div class="pbar" style="margin-top:5px"><i id="p0b" style="background:var(--teal);width:100%"></i><i id="p1b" style="background:var(--amber);width:0"></i></div>
+      </div>
+      <div><span class="tag" id="purTag">pure state</span></div>
+      <p class="small" id="purNote" style="margin:0">The arrow reaches the surface when this qubit is on its own. If it is entangled with another qubit, the arrow shrinks toward the centre.</p>
+    </div>
+  </div>
+
+  <!-- 01 WORKBENCH -->
+  <section class="sec" id="workbench">
+    <div class="num">01</div><h2>Workbench</h2>
+    <p class="lede">Pick a gate, then click a cell on the circuit to place it. Click a placed gate to remove it. The inspector above and the results below update live. Try a guided mission or use Free build.</p>
+    <div class="missions" id="missions" role="group" aria-label="Missions"></div>
+    <div class="card mission" id="missionBox">
+      <div><h3 id="mTitle">Free build</h3><div class="small" id="mGoal"></div><div class="small" id="mHint" style="display:none;color:var(--amber);margin-top:3px"></div></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="st" id="mStatus">free</span>
+        <button class="btn" id="mHintBtn">Hint</button>
+        <button class="btn" id="mSolBtn">Show solution</button>
+      </div>
+    </div>
+
+    <div class="card bench">
+      <div class="bench-bar">
+        <div class="pal" id="pal" role="group" aria-label="Gate palette"></div>
+        <div class="sep"></div>
+        <div style="display:flex;align-items:center;gap:6px"><span class="small">Qubits</span>
+          <button class="btn" id="qMinus" aria-label="Fewer qubits">−</button><b class="mono" id="qCount">2</b><button class="btn" id="qPlus" aria-label="More qubits">+</button></div>
+        <div class="sep"></div>
+        <button class="btn" id="clearBtn">Clear</button>
+        <span class="small" id="palNote" style="margin-left:auto"></span>
+      </div>
+      <div class="circ-wrap"><svg class="circ" id="circ" role="img" aria-label="Quantum circuit editor"></svg></div>
+      <div class="scrub">
+        <span class="small mono" id="stepLbl">after step 10 of 10</span>
+        <input type="range" id="step" min="0" max="10" value="10" aria-label="Circuit step to inspect">
+      </div>
+    </div>
+
+    <div class="card results">
+      <div class="rhead">
+        <h3 style="margin:0">State at this step</h3>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label class="small" for="noise">Readout noise <b class="mono" id="noiseVal">0.0%</b></label>
+          <input type="range" id="noise" min="0" max="0.1" step="0.005" value="0" style="width:110px;accent-color:var(--amber)">
+          <button class="btn pri" id="runBtn">Measure ×1024</button>
+        </div>
+      </div>
+      <div class="legend"><span><i style="background:var(--teal)"></i>exact probability</span><span><i style="background:var(--amber)"></i>measured (1024 shots)</span><span><span class="dot" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></span>phase of amplitude</span></div>
+      <div id="rows"></div>
+      <div class="small" id="noiseNote"></div>
+    </div>
+  </section>
+
+  <!-- 02 LESSON -->
+  <section class="sec" id="lesson">
+    <div class="num">02</div><h2>Lesson</h2>
+    <p class="lede">Five short ideas, each with a circuit you can load into the workbench.</p>
+    <div class="tabs" id="ltabs" role="tablist"></div>
+    <div class="lesson">
+      <div class="card body" id="lbody"></div>
+      <div class="card body" style="padding:8px 8px">
+        <table class="gates"><thead><tr><th>Gate</th><th>What it does</th></tr></thead><tbody>
+          <tr><td>X</td><td>Bit flip. Swaps |0⟩ and |1⟩. A half-turn about the X axis.</td></tr>
+          <tr><td>Y</td><td>Half-turn about the Y axis. Flips the bit and shifts phase.</td></tr>
+          <tr><td>Z</td><td>Phase flip. Leaves |0⟩, turns |1⟩ into −|1⟩. Half-turn about Z.</td></tr>
+          <tr><td>H</td><td>Hadamard. Makes superposition: |0⟩→|+⟩ and |1⟩→|−⟩.</td></tr>
+          <tr><td>S</td><td>Quarter-turn about Z (90° phase).</td></tr>
+          <tr><td>T</td><td>Eighth-turn about Z (45° phase).</td></tr>
+          <tr><td>CNOT</td><td>Flips the target qubit only when the control is 1. Creates entanglement.</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 QUIZ -->
+  <section class="sec" id="quiz">
+    <div class="num">03</div><h2>Quiz</h2>
+    <p class="lede">Fourteen questions. Only first-try answers count toward your score.</p>
+    <div class="card quiz" id="quizBox"></div>
+  </section>
+
+  <!-- 04 COMPARE -->
+  <section class="sec" id="compare">
+    <div class="num">04</div><h2>Compare hardware</h2>
+    <p class="lede">Real quantum computers are built from very different physical qubits. Click a row to load an illustrative noise level onto the workbench and see how readout errors blur the results.</p>
+    <div class="card cmp"><table>
+      <thead><tr><th>Platform</th><th>Qubit is…</th><th>Operating conditions</th><th>Gate speed</th><th>Coherence</th><th>Connectivity</th><th>Toy noise</th></tr></thead>
+      <tbody id="cmpBody"></tbody>
+    </table></div>
+    <div class="card detail" id="cmpDetail"><span class="small">Select a platform to see its strengths and challenges.</span></div>
+    <p class="small" style="margin-top:10px">Figures are rough orders of magnitude and vary widely between devices and over time. The “toy noise” is a simple per-qubit readout bit-flip rate chosen only to illustrate relative differences. It is not a measured error rate for any machine.</p>
+  </section>
+
+  <!-- 05 SHARED MATHS -->
+  <section class="sec" id="qml-math">
+    <div class="num">05</div><h2>Quantum meets machine learning</h2>
+    <p class="lede">Machine learning and quantum computing both run on linear algebra over vectors and matrices, differentiable parameters and probability. That overlap is why ideas move easily between them. This table lines up the shared pieces, and the three demos below make the closest matches concrete.</p>
+    <div class="card cmp"><table class="static" style="min-width:760px">
+      <thead><tr><th>Machine learning</th><th>Quantum computing</th><th>What matches</th></tr></thead>
+      <tbody>
+        <tr><td>Feature vector or embedding in ℝ<sup>d</sup></td><td>State vector |ψ⟩ in ℂ<sup>2ⁿ</sup></td><td>Both are points in a vector space. A quantum state also has unit length.</td></tr>
+        <tr><td>Linear layer <span class="mono">Wx</span></td><td>Gate <span class="mono">U|ψ⟩</span></td><td>Matrix times vector. U must be unitary (UU† = I), like the orthogonal weight matrices used to stabilise deep networks.</td></tr>
+        <tr><td>Softmax over scores</td><td>Born rule <span class="mono">p = |amplitude|²</span></td><td>Both turn real-valued scores into a probability distribution by normalising.</td></tr>
+        <tr><td>Kernel <span class="mono">k(x, y) = ⟨φ(x), φ(y)⟩</span></td><td>Overlap <span class="mono">|⟨φ(x)|φ(y)⟩|²</span></td><td>Similarity is an inner product in a feature space. A circuit can define that feature space.</td></tr>
+        <tr><td>Tensor and Kronecker products, tensor networks</td><td>Tensor product of qubits</td><td>Joint spaces multiply in size. Tensor-network methods compress both neural models and quantum states.</td></tr>
+        <tr><td>Loss, gradient descent, Adam</td><td>Variational circuits and parameter-shift gradients</td><td>Tune angles in a circuit by gradient descent on an expectation value.</td></tr>
+        <tr><td>PCA, SVD, eigen-decomposition</td><td>Spectral decomposition of observables</td><td>Both rest on eigenvalues and eigenvectors of symmetric or Hermitian matrices.</td></tr>
+        <tr><td>Generative models</td><td>Born machines</td><td>A circuit’s measurement distribution is itself a learnable generative model.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="mini-grid">
+      <div class="card mini">
+        <h3>Softmax ≡ Born rule</h3>
+        <p class="small" style="margin:0 0 8px">Drag the three scores. Purple-teal bars show softmax of the scores. Amber ticks show the Born rule applied to amplitudes e<sup>s/2</sup>. They match exactly.</p>
+        <div class="row2"><span>s₀</span><input class="smS" type="range" min="-3" max="3" step="0.1" value="1"><b id="smV0">1.0</b></div>
+        <div class="row2"><span>s₁</span><input class="smS" type="range" min="-3" max="3" step="0.1" value="0"><b id="smV1">0.0</b></div>
+        <div class="row2"><span>s₂</span><input class="smS" type="range" min="-3" max="3" step="0.1" value="-1"><b id="smV2">-1.0</b></div>
+        <div id="smOut"></div>
+        <div class="small mono" id="smAmp" style="margin-top:6px"></div>
+        <p class="small" style="margin:6px 0 0">Bars: softmax · amber: Born rule · numbers: softmax / Born. The difference is that amplitudes can be negative or complex, so they can cancel each other (interference). Softmax scores cannot.</p>
+      </div>
+      <div class="card mini">
+        <h3>Exact gradients from the circuit</h3>
+        <p class="small" style="margin:0 0 8px">Rotate one qubit by θ and measure ⟨Z⟩. Training a quantum circuit needs ∂f/∂θ. On hardware you can’t differentiate the physics, but two extra runs at θ ± π/2 give it exactly.</p>
+        <input type="range" id="psT" min="0" max="360" value="50"> <span class="mono small">θ = <b id="psTv"></b></span>
+        <canvas class="pl" id="psC" style="margin:8px 0"></canvas>
+        <div id="psOut" class="small" style="display:grid;gap:2px"></div>
+      </div>
+      <div class="card mini">
+        <h3>Why the feature space is big</h3>
+        <p class="small" style="margin:0 0 8px">n qubits live in a space with 2ⁿ dimensions. That is the “huge feature map” idea behind quantum kernels, and the reason classical simulation gets hard.</p>
+        <input type="range" id="dimN" min="1" max="60" value="10"> <span class="mono small">n = <b id="dimNv"></b></span>
+        <div id="dimOut" style="display:grid;gap:4px;margin-top:8px;font-size:14px"></div>
+      </div>
+    </div>
+
+    <div class="card note">
+      <h3>Where the analogy stops</h3>
+      <ul class="small" style="color:var(--ink);font-size:14px">
+        <li><b>No built-in nonlinearity.</b> Gates are linear and unitary. Nonlinearity comes from measurement and from encoding data into rotation angles, which is why the circuit below re-uploads the data in each layer.</li>
+        <li><b>Data loading and read-out are bottlenecks.</b> Getting classical data in costs time, and you only get a few bits back per run, not the whole 2ⁿ-sized state.</li>
+        <li><b>Training can stall.</b> Large random circuits are known to suffer from “barren plateaus”, where gradients vanish.</li>
+        <li><b>Advantage is unproven for ordinary data.</b> Several proposed quantum ML speed-ups were later matched by classical algorithms. Treat the demos below as a way to learn the mechanics, not as evidence of a quantum edge.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 06 QUANTUM KERNEL -->
+  <section class="sec" id="qml-kernel">
+    <div class="num">06</div><h2>Quantum kernel classifier</h2>
+    <p class="lede">Encode each 2D data point into a 2-qubit state with a fixed circuit, then use the overlap between two states as their similarity. A kernel method (here, kernel ridge regression) turns those similarities into a decision boundary. Compare it with the standard classical RBF kernel on the same points.</p>
+    <div class="card pad">
+      <div class="ctrls">
+        <label>Dataset <select id="kData"><option value="moons">Two moons</option><option value="circles">Circles</option><option value="xor">XOR</option><option value="blobs">Blobs</option></select></label>
+        <label>Show <select id="kKind"><option value="q">Quantum kernel</option><option value="r">Classical RBF kernel</option></select></label>
+        <span id="kQRow" style="display:contents">
+          <label>Feature-map repeats <input id="kReps" type="range" min="1" max="3" step="1" value="2"><b id="kRepsV"></b></label>
+          <label>Data scale <input id="kScale" type="range" min="0.3" max="2.5" step="0.05" value="0.6"><b id="kScaleV"></b></label>
+        </span>
+        <span id="kRRow" style="display:none"><label>RBF γ <input id="kGamma" type="range" min="1" max="40" step="1" value="8"><b id="kGammaV"></b></label></span>
+        <button class="btn" id="kNew">New random data</button>
+      </div>
+      <div class="two">
+        <figure><canvas class="pl" id="kMap" aria-label="Decision map"></canvas><figcaption>Decision map. Amber = class +1, teal = class −1. Filled dots: training data. Hollow dots: held-out test data.</figcaption></figure>
+        <figure><canvas class="pl" id="kGram" aria-label="Kernel matrix"></canvas><figcaption>Kernel matrix: similarity of every pair of training points, sorted by class (dashed lines separate them). Darker teal = more similar. A good kernel looks like two clear blocks.</figcaption></figure>
+      </div>
+      <div id="kStats"></div>
+      <pre class="circ-txt">Feature map (repeated, with x = π · scale · feature):
+q0: ─H─RZ(2x₁)─────●──────────────────────●─
+q1: ─H─RZ(2x₂)─────⊕──RZ(2(π−x₁)(π−x₂))────⊕─
+Similarity k(a, b) = |⟨φ(a)|φ(b)⟩|²  — the probability of reading all zeros after running a’s circuit followed by b’s inverse.</pre>
+      <p class="small" style="margin:10px 0 0">Try it: raise “data scale” until the boundary gets wiggly, then check the test score. A more expressive feature space can overfit just like a classical one. The classical RBF kernel typically does as well or better on these small problems.</p>
+    </div>
+  </section>
+
+  <!-- 07 VQC -->
+  <section class="sec" id="qml-vqc">
+    <div class="num">07</div><h2>Variational quantum classifier</h2>
+    <p class="lede">Here the circuit itself is the model. Each layer re-encodes the data as rotation angles, applies trainable rotations and a CNOT, and the output is ⟨Z⟩ on qubit 0. Gradients come from the parameter-shift rule, and Adam updates the angles. A small classical neural network trains alongside it on the same data and loss, to show how similar the training loop is.</p>
+    <div class="card pad">
+      <div class="ctrls">
+        <label>Dataset <select id="vData"><option value="moons">Two moons</option><option value="circles">Circles</option><option value="xor">XOR</option><option value="blobs">Blobs</option></select></label>
+        <label>Layers <input id="vLayers" type="range" min="1" max="4" step="1" value="3"><b id="vLayersV"></b></label>
+        <label>Learning rate <input id="vLr" type="range" min="0.01" max="0.3" step="0.01" value="0.1"><b id="vLrV"></b></label>
+        <label>Map shows <select id="vShow"><option value="q">Quantum circuit</option><option value="c">Classical net</option></select></label>
+      </div>
+      <div class="ctrls">
+        <button class="btn pri" id="vRun">▶ Train</button>
+        <button class="btn" id="vStepBtn">Step</button>
+        <button class="btn" id="vReset">Reset weights</button>
+        <button class="btn" id="vNew">New random data</button>
+        <span class="small mono" id="vParams"></span>
+      </div>
+      <div class="two">
+        <figure><canvas class="pl" id="vMap" aria-label="Classifier decision map"></canvas><figcaption>Decision map of the selected model. Same colour code as above.</figcaption></figure>
+        <figure><canvas class="pl" id="vLoss" aria-label="Training loss curves"></canvas><figcaption>Mean-squared-error loss against epoch for both models, up to 300 epochs.</figcaption></figure>
+      </div>
+      <div id="vStats"></div>
+      <pre class="circ-txt">One layer:  RY(πx₁) · RY(θ₀) · RZ(θ₁) ─●─      model output f(x) = ⟨Z⟩ on q0
+            RY(πx₂) · RY(θ₂) · RZ(θ₃) ─⊕─      loss = mean (f(x) − y)²     update: θ ← Adam(∂loss/∂θ)</pre>
+      <p class="small" style="margin:10px 0 0">Things to try: use 1 layer on circles and watch it fail (too little expressive power), then add layers. Notice the two models do the same thing in different parameterisations: a differentiable function, a loss, and gradient steps. The circuit is the weight matrix.</p>
+    </div>
+  </section>
+
+  <!-- 08 BORN MACHINE -->
+  <section class="sec" id="qml-born">
+    <div class="num">08</div><h2>Born machine: a circuit that learns a distribution</h2>
+    <p class="lede">Generative models learn a probability distribution and sample from it. A quantum circuit already does this: every measurement is a sample from the Born-rule distribution |amplitude|². Training a <b>Born machine</b> means tuning the circuit’s rotation angles until its 8 outcome probabilities (3 qubits) match a target distribution. The training loop is the same gradient descent as before, using parameter-shift gradients of each outcome probability.</p>
+    <div class="card pad">
+      <div class="ctrls">
+        <label>Target <select id="bTarget"><option value="ghz">GHZ: 000 and 111</option><option value="peaks">Two peaks</option><option value="bump">Bell-shaped (binomial)</option><option value="skew">Skewed (decaying)</option><option value="rand">Random</option></select></label>
+        <label>Layers <input id="bLayers" type="range" min="1" max="4" step="1" value="3"><b id="bLayersV"></b></label>
+        <label>Learning rate <input id="bLr" type="range" min="0.01" max="0.3" step="0.01" value="0.1"><b id="bLrV"></b></label>
+        <label>Gradient from <select id="bShots"><option value="0">Exact probabilities</option><option value="1000">1000 shots per circuit run</option></select></label>
+      </div>
+      <div class="ctrls">
+        <button class="btn pri" id="bRun">▶ Train</button>
+        <button class="btn" id="bStepBtn">Step</button>
+        <button class="btn" id="bReset">Reset</button>
+        <span class="small mono" id="bParams"></span>
+      </div>
+      <div class="two">
+        <figure><canvas class="pl" id="bBars" aria-label="Target and model distributions"></canvas><figcaption>Grey: target distribution. Purple: the circuit’s measurement probabilities.</figcaption></figure>
+        <figure><canvas class="pl" id="bLoss" aria-label="Distance to target over training"></canvas><figcaption>Total-variation distance (half the summed absolute difference) shrinks as training proceeds.</figcaption></figure>
+      </div>
+      <div id="bStats" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"></div>
+      <pre class="circ-txt">Each layer:  RY(θ) on every qubit, then a ring of CNOTs (q0→q1, q1→q2, q2→q0). A final RY layer finishes the circuit.
+Loss = Σ (p_model − p_target)²      ∂p/∂θ = [p(θ+π/2) − p(θ−π/2)] / 2</pre>
+      <p class="small" style="margin:10px 0 0">Try it: switch to “1000 shots per circuit run” to see what real hardware gives you. Gradients become noisy because every probability is estimated from samples, and the curve gets jagged. Also try 1 layer on the random target and compare with 3 layers: more layers give the circuit more freedom, in the same way a deeper network does.</p>
+    </div>
+  </section>
+
+  <!-- 09 QUANTUM PCA -->
+  <section class="sec" id="qml-pca">
+    <div class="num">09</div><h2>Quantum PCA: covariance as a quantum state</h2>
+    <p class="lede">PCA finds the eigenvectors of a data covariance matrix. Divide that matrix by its trace and it becomes a valid <b>density matrix</b> ρ: positive, trace one, with eigenvalues that are the explained-variance ratios. Any such ρ is the reduced state of one qubit that is entangled with a second. The circuit below builds exactly that state with the same simulator as the workbench, and the arrow shows ρ as a point inside the Bloch disk. A round cloud puts it at the centre, and a thin elongated cloud pushes it to the edge.</p>
+    <div class="card pad">
+      <div class="ctrls">
+        <label>Cloud angle <input id="pAng" type="range" min="0" max="180" step="1" value="35"><b id="pAngV"></b></label>
+        <label>Spread along axis 1 <input id="pS1" type="range" min="0.2" max="1.6" step="0.05" value="1.2"><b id="pS1V"></b></label>
+        <label>Spread along axis 2 <input id="pS2" type="range" min="0.2" max="1.6" step="0.05" value="0.45"><b id="pS2V"></b></label>
+      </div>
+      <div class="two">
+        <figure><canvas class="pl" id="pData" aria-label="2D data cloud with principal axes"></canvas><figcaption>The data cloud. Amber = first principal axis, purple = second.</figcaption></figure>
+        <figure><canvas class="pl" id="pDisk" aria-label="Bloch disk"></canvas><figcaption>The covariance matrix as a quantum state. Direction of the arrow encodes the principal angle (doubled, as for any spin-½ state), and its length is λ₁ − λ₂.</figcaption></figure>
+      </div>
+      <div id="pOut" style="display:grid;gap:6px;margin-top:14px;font-size:14px"></div>
+      <p style="margin:10px 0 0"><button class="btn pri" id="pMeas">Measure ×1024 in the principal basis</button></p>
+      <pre class="circ-txt">q1 (ancilla):  ─RY(2α)─●────────────   cos α = √λ₁, sin α = √λ₂
+q0 (data):     ───────⊕─RY(2φ)─────   φ = principal-axis angle
+Reduced state of q0  =  λ₁|v₁⟩⟨v₁| + λ₂|v₂⟩⟨v₂|  =  C / trace(C)</pre>
+      <p class="small" style="margin:10px 0 0"><b>What quantum PCA proposes:</b> given the ability to prepare copies of ρ, quantum phase estimation can read out its eigenvalues and eigenvectors. The claimed speed-ups rest on strong assumptions about how the data is loaded and stored, and some related quantum ML speed-ups were later matched by classical sampling-based algorithms. The point of this demo is the shared mathematics: eigen-decomposition on one side, measurement in the eigenbasis on the other.</p>
+    </div>
+  </section>
+
+  <footer><img class="org" src="data:image/png;base64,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" alt="OppenFynn Innovation Labs" width="168" height="38"><br><b>QuDi</b> = Qubit + Dirac. Built by Divya and Narayan at OppenFynn Innovation Labs.<br>OppenFynn QuDi Lab runs an ideal statevector simulator in your browser (up to 4 qubits). Qubit q0 is the leftmost bit in every label, so |10⟩ means q0 = 1 and q1 = 0. The quantum machine learning demos use small 2-qubit models on toy data. They illustrate the mathematics and do not claim a quantum speed-up.</footer>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+//SIM-START
+const SQ=Math.SQRT1_2;
+const G={
+  H:[SQ,0,SQ,0,SQ,0,-SQ,0],
+  X:[0,0,1,0,1,0,0,0],
+  Y:[0,0,0,-1,0,1,0,0],
+  Z:[1,0,0,0,0,0,-1,0],
+  S:[1,0,0,0,0,0,0,1],
+  T:[1,0,0,0,0,0,SQ,SQ]
+};
+function newState(n){const N=1<<n;const st={re:new Float64Array(N),im:new Float64Array(N)};st.re[0]=1;return st;}
+function apply1(st,n,q,g){
+  const m=1<<(n-1-q),N=1<<n;
+  for(let i=0;i<N;i++){
+    if(i&m)continue;
+    const j=i|m,ar=st.re[i],ai=st.im[i],br=st.re[j],bi=st.im[j];
+    st.re[i]=g[0]*ar-g[1]*ai+g[2]*br-g[3]*bi;
+    st.im[i]=g[0]*ai+g[1]*ar+g[2]*bi+g[3]*br;
+    st.re[j]=g[4]*ar-g[5]*ai+g[6]*br-g[7]*bi;
+    st.im[j]=g[4]*ai+g[5]*ar+g[6]*bi+g[7]*br;
+  }
+}
+function applyCX(st,n,c,t){
+  const cm=1<<(n-1-c),tm=1<<(n-1-t),N=1<<n;
+  for(let i=0;i<N;i++){
+    if((i&cm)&&!(i&tm)){
+      const j=i|tm,r=st.re[i],m=st.im[i];
+      st.re[i]=st.re[j];st.im[i]=st.im[j];st.re[j]=r;st.im[j]=m;
+    }
+  }
+}
+function runCols(n,cols,k){
+  const st=newState(n);
+  for(let c=0;c<k&&c<cols.length;c++)for(const op of cols[c]){
+    if(op.g==='CX')applyCX(st,n,op.c,op.q);else apply1(st,n,op.q,G[op.g]);
+  }
+  return st;
+}
+function probs(st){const p=new Float64Array(st.re.length);for(let i=0;i<p.length;i++)p[i]=st.re[i]*st.re[i]+st.im[i]*st.im[i];return p;}
+function bloch(st,n,q){
+  const m=1<<(n-1-q),N=1<<n;let r00=0,r11=0,rr=0,ri=0;
+  for(let i=0;i<N;i++){
+    if(i&m)continue;
+    const j=i|m,ar=st.re[i],ai=st.im[i],br=st.re[j],bi=st.im[j];
+    r00+=ar*ar+ai*ai;r11+=br*br+bi*bi;
+    rr+=ar*br+ai*bi;ri+=ai*br-ar*bi;
+  }
+  return {x:2*rr,y:-2*ri,z:r00-r11};
+}
+//SIM-END
+</script>
+
+<script>
+(function(){
+const COLS=10, MAXQ=4;
+let nq=2, cols=Array.from({length:COLS},()=>[]), selGate='H', pending=null, step=COLS, selQ=0, noise=0, shots=null;
+const $=id=>document.getElementById(id);
+const GCOL={H:'#c8782a',X:'#1f6f78',Y:'#1f6f78',Z:'#1f6f78',S:'#8a4f7d',T:'#8a4f7d'};
+const bits=i=>i.toString(2).padStart(nq,'0');
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200);}
+const flat=()=>cols.flat();
+
+/* ---------- navigation ---------- */
+document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const t=$(a.dataset.nav);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});}));
+
+/* ---------- three.js Bloch sphere ---------- */
+const bx={ok:false};
+(function initBloch(){
+  const host=$('bloch');
+  if(typeof THREE==='undefined'){host.innerHTML='<p style="padding:60px 24px;text-align:center" class="small">The 3D library could not load, so the sphere is unavailable. The simulator and results below still work.</p>';return;}
+  const W=()=>host.clientWidth||600,H=()=>host.clientHeight||400;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H());
+  host.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(36,W()/H(),0.1,50);
+  const group=new THREE.Group();scene.add(group);
+  // sphere body
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshBasicMaterial({color:0x1f6f78,transparent:true,opacity:0.07,depthWrite:false})));
+  const lineMat=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o});
+  function ring(rot,r,y,o){const pts=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));}
+    const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat(0x1f2a37,o));l.rotation.set(rot[0],rot[1],rot[2]);l.position.y=y||0;group.add(l);}
+  ring([0,0,0],1,0,0.45); ring([Math.PI/2,0,0],1,0,0.25); ring([Math.PI/2,0,Math.PI/2],1,0,0.25);
+  ring([0,0,0],Math.cos(Math.asin(0.5)),0.5,0.12); ring([0,0,0],Math.cos(Math.asin(0.5)),-0.5,0.12);
+  // axes: Bloch z -> three y, Bloch x -> three z, Bloch y -> three x
+  function axis(a,b,c){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]),lineMat(c,0.7));group.add(l);}
+  axis([0,-1.25,0],[0,1.25,0],0x1f2a37); axis([0,0,-1.25],[0,0,1.25],0xc8782a); axis([-1.25,0,0],[1.25,0,0],0x8a4f7d);
+  // labels
+  const labels=[];
+  function sprite(txt,pos,color){
+    const c=document.createElement('canvas');c.width=192;c.height=96;const g=c.getContext('2d');
+    g.font='600 44px "IBM Plex Mono",monospace';g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(txt,96,50);
+    const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));
+    s.position.set(...pos);s.scale.set(0.62,0.31,1);s.renderOrder=5;group.add(s);labels.push(s);}
+  sprite('|0⟩',[0,1.42,0],'#1f2a37');sprite('|1⟩',[0,-1.42,0],'#1f2a37');
+  sprite('|+⟩',[0,0,1.45],'#a35f1c');sprite('|−⟩',[0,0,-1.45],'#a35f1c');
+  sprite('|i⟩',[1.45,0,0],'#6e3d63');sprite('|−i⟩',[-1.45,0,0],'#6e3d63');
+  // state arrow
+  const arrow=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,0),1,0x1f6f78,0.17,0.1);
+  arrow.line.material.linewidth=2;group.add(arrow);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(0.05,16,12),new THREE.MeshBasicMaterial({color:0xb4476b}));group.add(tip);
+  const proj=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),lineMat(0xb4476b,0.45));group.add(proj);
+  const shadow=new THREE.Mesh(new THREE.SphereGeometry(0.035,12,8),new THREE.MeshBasicMaterial({color:0xb4476b,transparent:true,opacity:0.5}));group.add(shadow);
+  // camera control
+  const view={th:0.8,ph:1.1,r:4.3,tth:0.8,tph:1.1,tr:4.3,auto:true};
+  const presets={tq:[0.8,1.1],top:[0.0,0.03],front:[0.0,Math.PI/2],side:[Math.PI/2,Math.PI/2]};
+  let drag=null;
+  host.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};host.setPointerCapture(e.pointerId);});
+  host.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+    view.tth-=dx*0.009;view.th=view.tth;view.tph=Math.min(Math.PI-0.03,Math.max(0.03,view.tph-dy*0.009));view.ph=view.tph;});
+  const endDrag=()=>{drag=null;};host.addEventListener('pointerup',endDrag);host.addEventListener('pointercancel',endDrag);
+  host.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();view.tr=Math.min(7,Math.max(2.6,view.tr+e.deltaY*0.01));},{passive:false});
+  document.querySelectorAll('#viewtools [data-view]').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#viewtools [data-view]').forEach(x=>x.classList.toggle('on',x===b));
+    const p=presets[b.dataset.view];view.tth=p[0];view.tph=p[1];}));
+  $('rotBtn').addEventListener('click',e=>{view.auto=!view.auto;e.currentTarget.classList.toggle('on',view.auto);e.currentTarget.setAttribute('aria-pressed',view.auto);});
+  $('lblBtn').addEventListener('click',e=>{const on=!e.currentTarget.classList.contains('on');e.currentTarget.classList.toggle('on',on);e.currentTarget.setAttribute('aria-pressed',on);labels.forEach(s=>s.visible=on);});
+  // state target (three coordinates)
+  const cur=new THREE.Vector3(0,1,0),tgt=new THREE.Vector3(0,1,0);
+  bx.set=(b)=>{tgt.set(b.y,b.z,b.x);};  // bloch (x,y,z) -> three (y,z,x)
+  bx.jump=(b)=>{tgt.set(b.y,b.z,b.x);cur.copy(tgt);};
+  function resize(){renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix();}
+  new ResizeObserver(resize).observe(host);
+  function frame(){
+    requestAnimationFrame(frame);
+    if(view.auto&&!drag){view.tth+=0.004;view.th=view.tth;}
+    view.th+=(view.tth-view.th)*0.1;view.ph+=(view.tph-view.ph)*0.1;view.r+=(view.tr-view.r)*0.1;
+    camera.position.set(view.r*Math.sin(view.ph)*Math.sin(view.th),view.r*Math.cos(view.ph),view.r*Math.sin(view.ph)*Math.cos(view.th));
+    camera.lookAt(0,0,0);
+    cur.lerp(tgt,0.13);
+    const len=cur.length();
+    if(len>0.001){arrow.setDirection(cur.clone().normalize());arrow.setLength(len,Math.min(0.17,len*0.5),0.1);arrow.visible=true;}else arrow.visible=false;
+    arrow.setColor(len>0.98?0x1f6f78:0xc8782a);
+    tip.position.copy(cur);shadow.position.set(cur.x,0,cur.z);
+    proj.geometry.setFromPoints([cur.clone(),new THREE.Vector3(cur.x,0,cur.z)]);
+    renderer.render(scene,camera);
+  }
+  frame();bx.ok=true;
+})();
+
+/* ---------- circuit rendering ---------- */
+const CW=62,RH=54,LM=72,TM=12;
+const rowY=r=>TM+r*RH+RH/2, colX=c=>LM+c*CW;
+function occupied(c,r){return cols[c].find(op=>op.q===r||(op.g==='CX'&&op.c===r));}
+function renderCirc(){
+  const svg=$('circ');const w=LM+COLS*CW+14,h=TM+nq*RH+8;
+  svg.setAttribute('width',w);svg.setAttribute('height',h);svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  let s='';
+  for(let r=0;r<nq;r++){
+    const y=rowY(r);
+    s+=`<line x1="${LM-8}" x2="${w-8}" y1="${y}" y2="${y}" stroke="#8d8470" stroke-width="1.3"/>`;
+    s+=`<text x="10" y="${y+5}" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="#1f2a37">q${r}</text><text x="40" y="${y+5}" font-family="IBM Plex Mono,monospace" font-size="12" fill="#6b6557">|0⟩</text>`;
+  }
+  for(let c=0;c<COLS;c++){
+    const x=colX(c);
+    if(c%2===0)s+=`<rect x="${x}" y="${TM}" width="${CW}" height="${nq*RH}" fill="#efe7d8" opacity=".35"/>`;
+    for(const op of cols[c]){
+      if(op.g==='CX'){
+        const cx=x+CW/2,y1=rowY(op.c),y2=rowY(op.q);
+        s+=`<line x1="${cx}" x2="${cx}" y1="${y1}" y2="${y2}" stroke="#1f2a37" stroke-width="2"/><circle cx="${cx}" cy="${y1}" r="5.5" fill="#1f2a37"/>`+
+           `<circle cx="${cx}" cy="${y2}" r="12" fill="#f8f3e7" stroke="#1f2a37" stroke-width="2"/><path d="M${cx-12} ${y2}h24M${cx} ${y2-12}v24" stroke="#1f2a37" stroke-width="2"/>`;
+      }else{
+        const y=rowY(op.q);
+        s+=`<rect x="${x+10}" y="${y-17}" width="${CW-20}" height="34" rx="8" fill="${GCOL[op.g]}"/><text x="${x+CW/2}" y="${y+5.5}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="16" font-weight="600" fill="#fff">${op.g}</text>`;
+      }
+    }
+  }
+  if(pending){const x=colX(pending.col)+CW/2,y=rowY(pending.row);s+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#b4476b" stroke-width="2" stroke-dasharray="3 3"/>`;}
+  // step marker
+  const sx=colX(step);s+=`<line x1="${sx}" x2="${sx}" y1="${TM-6}" y2="${TM+nq*RH+4}" stroke="#b4476b" stroke-width="2" stroke-dasharray="5 4"/><path d="M${sx-6} ${TM-8}h12l-6 7z" fill="#b4476b"/>`;
+  for(let c=0;c<COLS;c++)for(let r=0;r<nq;r++)
+    s+=`<rect class="cell" data-c="${c}" data-r="${r}" x="${colX(c)+2}" y="${TM+r*RH+2}" width="${CW-4}" height="${RH-4}" rx="6" tabindex="0" role="button" aria-label="Step ${c+1}, qubit ${r}"/>`;
+  svg.innerHTML=s;
+}
+function cellAct(c,r){
+  const hit=occupied(c,r);
+  if(hit){cols[c]=cols[c].filter(o=>o!==hit);pending=null;return changed();}
+  if(selGate==='CX'){
+    if(pending&&pending.col===c&&pending.row!==r){
+      cols[c].push({g:'CX',c:pending.row,q:r});pending=null;return changed();
+    }
+    pending={col:c,row:r};renderCirc();$('palNote').textContent='CNOT: now click the target qubit in the same step.';return;
+  }
+  cols[c].push({g:selGate,q:r});pending=null;changed();
+}
+$('circ').addEventListener('click',e=>{const t=e.target.closest('.cell');if(t)cellAct(+t.dataset.c,+t.dataset.r);});
+$('circ').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('cell')){e.preventDefault();cellAct(+e.target.dataset.c,+e.target.dataset.r);}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending){pending=null;renderCirc();$('palNote').textContent='';}});
+
+/* palette */
+['H','X','Y','Z','S','T','CX'].forEach(g=>{
+  const b=document.createElement('button');b.className='gbtn'+(g===selGate?' sel':'');b.dataset.g=g;b.textContent=g==='CX'?'CNOT':g;b.title=g==='CX'?'Controlled-NOT':'Gate '+g;
+  b.addEventListener('click',()=>{selGate=g;pending=null;$('palNote').textContent=g==='CX'?'CNOT: click the control qubit, then the target in the same step.':'';
+    document.querySelectorAll('.gbtn').forEach(x=>x.classList.toggle('sel',x===b));renderCirc();});
+  $('pal').appendChild(b);
+});
+$('qPlus').onclick=()=>setQubits(nq+1);$('qMinus').onclick=()=>setQubits(nq-1);
+function setQubits(n){
+  n=Math.max(1,Math.min(MAXQ,n));if(n===nq)return;nq=n;
+  cols=cols.map(col=>col.filter(o=>o.q<nq&&(o.g!=='CX'||o.c<nq)));
+  if(selQ>=nq)selQ=nq-1;pending=null;changed();
+}
+$('clearBtn').onclick=()=>{cols=Array.from({length:COLS},()=>[]);pending=null;changed();};
+
+/* ---------- results + inspector ---------- */
+function stateNameFor(b){
+  const L=Math.hypot(b.x,b.y,b.z);if(L<0.98)return null;
+  const pts=[['|0⟩',0,0,1],['|1⟩',0,0,-1],['|+⟩',1,0,0],['|−⟩',-1,0,0],['|i⟩',0,1,0],['|−i⟩',0,-1,0]];
+  for(const p of pts)if(Math.hypot(b.x-p[1],b.y-p[2],b.z-p[3])<0.05)return p[0];
+  return null;
+}
+function renderQsel(){
+  const q=$('qsel');q.innerHTML='';
+  for(let i=0;i<nq;i++){const b=document.createElement('button');b.className='btn'+(i===selQ?' on':'');b.textContent='q'+i;b.onclick=()=>{selQ=i;update(true);renderQsel();};q.appendChild(b);}
+}
+function update(instant){
+  const st=runCols(nq,cols,step);const p=probs(st);
+  const b=bloch(st,nq,selQ);const L=Math.hypot(b.x,b.y,b.z);
+  if(bx.ok)bx.set(b);
+  const f=v=>(Math.abs(v)<0.005?0:v).toFixed(2);
+  $('cx').textContent=f(b.x);$('cy').textContent=f(b.y);$('cz').textContent=f(b.z);
+  const p0=(1+b.z)/2;$('p0').textContent=Math.round(p0*100)+'%';$('p1').textContent=Math.round((1-p0)*100)+'%';
+  $('p0b').style.width=p0*100+'%';$('p1b').style.width=(1-p0)*100+'%';
+  const nm=stateNameFor(b);$('stName').textContent=nm?nm:(L>0.98?'superposition':(L<0.02?'maximally mixed':'mixed (entangled)'));
+  const pure=L>0.98;const tag=$('purTag');tag.textContent=pure?'pure · on its own':'entangled · arrow length '+L.toFixed(2);tag.className='tag'+(pure?'':' mix');
+  // rows
+  const N=p.length;let h='';
+  for(let i=0;i<N;i++){
+    const pr=p[i],zero=pr<1e-9;const amp=Math.sqrt(pr);const ph=((Math.atan2(st.im[i],st.re[i])*180/Math.PI)+360)%360;
+    const m=shots?shots[i]/1024:0;
+    h+=`<div class="srow${zero?' zero':''}"><span>|${bits(i)}⟩</span><div class="bars"><i class="pb" style="width:${pr*100}%"></i>${shots?`<i class="mb" style="width:${m*100}%"></i>`:''}</div><span>${shots?(m*100).toFixed(1)+'%':(pr*100).toFixed(1)+'%'}</span><span class="amp">${zero?'—':`<span class="dot" style="background:hsl(${ph},70%,50%)"></span>${amp.toFixed(3)} ∠${Math.round(ph)}°`}</span></div>`;
+  }
+  $('rows').innerHTML=h;
+  $('stepLbl').textContent=`after step ${step} of ${COLS}`;
+  $('noiseNote').textContent=shots?'Amber bars are sampled counts. Percentages on the right show measured frequency.':'Press Measure to sample the state like a real device would.';
+  checkMission();
+}
+function changed(){step=COLS;$('step').value=COLS;shots=null;$('palNote').textContent=selGate==='CX'?$('palNote').textContent:'';
+  $('qCount').textContent=nq;renderCirc();renderQsel();update();}
+$('step').addEventListener('input',e=>{step=+e.target.value;shots=null;renderCirc();update();});
+$('noise').addEventListener('input',e=>{setNoise(+e.target.value);});
+function setNoise(v){noise=v;$('noise').value=v;$('noiseVal').textContent=(v*100).toFixed(1)+'%';shots=null;update();}
+$('runBtn').onclick=measure;
+function measure(){
+  const p=probs(runCols(nq,cols,step)),N=p.length,counts=new Array(N).fill(0);let tot=0;const cdf=[];
+  for(let i=0;i<N;i++){tot+=p[i];cdf.push(tot);}
+  for(let s=0;s<1024;s++){
+    const r=Math.random()*tot;let k=0;while(k<N-1&&r>cdf[k])k++;
+    if(noise>0)for(let q=0;q<nq;q++)if(Math.random()<noise)k^=(1<<q);
+    counts[k]++;
+  }
+  shots=counts;update();
+}
+let replayT=null;
+$('replayBtn').onclick=()=>{
+  clearInterval(replayT);let k=0;step=0;$('step').value=0;shots=null;renderCirc();update();
+  replayT=setInterval(()=>{k++;step=k;$('step').value=k;renderCirc();update();if(k>=COLS){clearInterval(replayT);}},650);
+};
+$('step').addEventListener('pointerdown',()=>clearInterval(replayT));
+
+/* ---------- missions ---------- */
+const P1=(st,n,q)=>{const b=bloch(st,n,q);return (1-b.z)/2;};
+const MISSIONS=[
+ {id:'free',t:'Free build',n:null,goal:'Place any gates and watch how the state moves on the sphere.'},
+ {id:'flip',t:'Flip the bit',n:1,goal:'Make a qubit that always measures 1.',hint:'Which Pauli gate swaps |0⟩ and |1⟩?',sol:[['X',0]],
+   check:(s,n)=>P1(s,n,0)>0.999},
+ {id:'coin',t:'Fair quantum coin',n:1,goal:'Make 0 and 1 equally likely (50 / 50).',hint:'One gate moves the arrow onto the equator.',sol:[['H',0]],
+   check:(s,n)=>Math.abs(P1(s,n,0)-0.5)<0.01},
+ {id:'plusi',t:'Reach |i⟩',n:1,goal:'Point the Bloch arrow along +Y.',hint:'Get to the equator first, then turn the phase by 90°.',sol:[['H',0],['S',0]],
+   check:(s,n)=>bloch(s,n,0).y>0.99},
+ {id:'minus',t:'Reach |−⟩',n:1,goal:'Point the arrow along −X.',hint:'Make a superposition, then flip its phase.',sol:[['H',0],['Z',0]],
+   check:(s,n)=>bloch(s,n,0).x<-0.99},
+ {id:'hzh',t:'Flip with H and Z only',n:1,goal:'End with a qubit that always measures 1, using only H and Z gates.',hint:'Sandwich a phase flip between two Hadamards.',sol:[['H',0],['Z',0],['H',0]],
+   check:(s,n,ops)=>ops.length>0&&ops.every(o=>o.g==='H'||o.g==='Z')&&P1(s,n,0)>0.999},
+ {id:'bell',t:'Bell pair',n:2,goal:'Make 00 and 11 each 50%, with 01 and 10 never appearing.',hint:'Superposition on q0, then CNOT from q0 onto q1.',sol:[['H',0],['CX',0,1]],
+   check:(s)=>{const p=probs(s);return Math.abs(p[0]-0.5)<0.01&&Math.abs(p[3]-0.5)<0.01;}},
+ {id:'ghz',t:'GHZ state',n:3,goal:'Make 000 and 111 each 50%. All three qubits must agree.',hint:'Chain CNOTs: q0 → q1, then q1 → q2.',sol:[['H',0],['CX',0,1],['CX',1,2]],
+   check:(s)=>{const p=probs(s);return Math.abs(p[0]-0.5)<0.01&&Math.abs(p[7]-0.5)<0.01;}}
+];
+let mission=MISSIONS[0];const done=new Set();
+function renderMissions(){
+  const m=$('missions');m.innerHTML='';
+  MISSIONS.forEach(x=>{const w=document.createElement('span');w.className='mchip'+(done.has(x.id)?' done':'');const b=document.createElement('button');
+    b.className='btn'+(x===mission?' on':'');b.textContent=x.t;b.onclick=()=>pickMission(x);w.appendChild(b);m.appendChild(w);});
+}
+function pickMission(x){
+  mission=x;$('mTitle').textContent=x.t;$('mGoal').textContent=x.goal;$('mHint').style.display='none';
+  $('mHint').textContent=x.hint?'Hint: '+x.hint:'';
+  $('mHintBtn').style.display=x.hint?'':'none';$('mSolBtn').style.display=x.sol?'':'none';
+  if(x.n){nq=x.n;selQ=0;cols=Array.from({length:COLS},()=>[]);pending=null;changed();}
+  renderMissions();checkMission();
+}
+function loadSeq(n,list){
+  nq=n;selQ=0;pending=null;cols=Array.from({length:COLS},()=>[]);
+  list.forEach((it,i)=>{cols[i].push(it[0]==='CX'?{g:'CX',c:it[1],q:it[2]}:{g:it[0],q:it[1]});});
+  changed();
+}
+$('mHintBtn').onclick=()=>{$('mHint').style.display='block';};
+$('mSolBtn').onclick=()=>{if(mission.sol)loadSeq(mission.n,mission.sol);};
+function checkMission(){
+  const st=$('mStatus');
+  if(!mission.check){st.textContent='free';st.className='st';return;}
+  const s=runCols(nq,cols,COLS);const ok=mission.check(s,nq,flat());
+  st.textContent=ok?'✓ complete':'in progress';st.className='st'+(ok?' ok':'');
+  if(ok&&!done.has(mission.id)){done.add(mission.id);renderMissions();toast('Mission complete: '+mission.t);}
+}
+
+/* ---------- lesson ---------- */
+const LESSONS=[
+ {t:'1 · The qubit',eq:'|ψ⟩ = α|0⟩ + β|1⟩',body:['A classical bit is 0 or 1. A qubit is described by two complex numbers, α and β, called amplitudes. Squaring their size gives the chance of seeing 0 or 1 when you measure: |α|² + |β|² = 1.','Because only the ratio and relative phase matter, every pure qubit state is a point on a sphere, the Bloch sphere. The north pole is |0⟩ and the south pole is |1⟩. Gates are rotations of that sphere.'],ex:{n:1,seq:[['X',0]],label:'Load: flip |0⟩ to |1⟩'}},
+ {t:'2 · Superposition',eq:'H|0⟩ = (|0⟩ + |1⟩)/√2 = |+⟩',body:['The Hadamard gate rotates the arrow from the pole to the equator. There, a measurement gives 0 or 1 with equal probability. This is not hidden classical randomness: the state is a definite point on the sphere, and further gates can steer it deterministically.','Apply H a second time and the arrow returns to |0⟩. The two paths to |1⟩ cancel. That cancellation is called interference, and quantum algorithms are built to make wrong answers cancel and right ones add up.'],ex:{n:1,seq:[['H',0],['H',0]],label:'Load: H then H'}},
+ {t:'3 · Phase',eq:'S·S = Z,   Z|+⟩ = |−⟩',body:['Phase is the angle around the vertical axis. Z, S and T turn the arrow around that axis by 180°, 90° and 45°. A phase change never alters the chance of reading 0 or 1 on its own, so P(0) stays at 50% for every point on the equator.','You can only see phase by bringing paths back together. Put H before and after a phase gate and the hidden angle turns into a visible change in probability. Watch the amplitude colours in the results panel as you step through.'],ex:{n:1,seq:[['H',0],['S',0],['S',0],['H',0]],label:'Load: H, S, S, H (ends in |1⟩)'}},
+ {t:'4 · Entanglement',eq:'(|00⟩ + |11⟩)/√2',body:['A CNOT flips the target when the control is 1. Feed it a control in superposition and the two qubits become one joint state that cannot be written as two separate states. Measure one and you instantly know the other.','Select q0 in the inspector and watch the Bloch arrow shrink to the centre. Each qubit alone looks completely random, yet together they are perfectly correlated. Entanglement cannot be used to send messages by itself, since each side only sees random bits until they compare notes.'],ex:{n:2,seq:[['H',0],['CX',0,1]],label:'Load: Bell pair'}},
+ {t:'5 · Measurement',eq:'P(k) = |amplitude of k|²',body:['Measuring collapses the state to one basis state, chosen by those squared amplitudes. To learn the probabilities you must run the circuit many times, called shots, and count outcomes.','Real devices also misread bits. Move the readout noise slider, then press Measure ×1024. With noise, outcomes that should never occur start to appear. Noise like this is why error correction matters.'],ex:{n:2,seq:[['H',0],['CX',0,1]],label:'Load Bell pair and measure',measure:true}}
+];
+let lessonI=0;
+function renderLesson(){
+  const t=$('ltabs');t.innerHTML='';
+  LESSONS.forEach((l,i)=>{const b=document.createElement('button');b.className='btn'+(i===lessonI?' on':'');b.textContent=l.t;b.setAttribute('role','tab');b.onclick=()=>{lessonI=i;renderLesson();};t.appendChild(b);});
+  const l=LESSONS[lessonI];
+  $('lbody').innerHTML=`<h3>${l.t.slice(4)}</h3><div class="eq">${l.eq}</div>${l.body.map(p=>`<p>${p}</p>`).join('')}<button class="btn pri" id="exBtn">${l.ex.label}</button>`;
+  $('exBtn').onclick=()=>{mission=MISSIONS[0];pickMission(MISSIONS[0]);loadSeq(l.ex.n,l.ex.seq);
+    if(l.ex.measure){setNoise(0.03);measure();}
+    $('stage').scrollIntoView({behavior:'smooth'});toast('Circuit loaded onto the workbench');};
+}
+
+/* ---------- quiz ---------- */
+const QS=[
+ {q:'You apply a Hadamard gate to a qubit in |0⟩. What is the probability of measuring 1?',o:['0%','25%','50%','100%'],a:2,e:'H puts the qubit on the equator of the Bloch sphere, so both outcomes have probability 1/2.'},
+ {q:'Which single gate maps |0⟩ to |1⟩?',o:['Z','X','S','T'],a:1,e:'X is the quantum NOT gate. Z, S and T only change phase and leave |0⟩ alone.'},
+ {q:'Applying Z to |+⟩ gives which state?',o:['|0⟩','|1⟩','|−⟩','|i⟩'],a:2,e:'Z flips the phase of the |1⟩ part, turning (|0⟩+|1⟩)/√2 into (|0⟩−|1⟩)/√2 = |−⟩. The arrow turns 180° around the vertical axis.'},
+ {q:'On the Bloch sphere, what does the north pole represent?',o:['|0⟩','|1⟩','|+⟩','An entangled state'],a:0,e:'By convention |0⟩ is at the north pole (+Z) and |1⟩ at the south pole.'},
+ {q:'A qubit’s Bloch arrow is much shorter than the radius. What does that tell you?',o:['The qubit has lost all energy','The qubit is entangled with, or mixed with, something else','The gate was applied twice','The qubit is in state |0⟩'],a:1,e:'Only a qubit that is on its own reaches the surface. Entanglement leaves each part looking mixed, so the arrow shrinks.'},
+ {q:'H on q0, then CNOT with q0 as control and q1 as target. Which outcomes can you measure?',o:['00 and 11 only','01 and 10 only','All four equally','Only 00'],a:0,e:'This makes the Bell state (|00⟩+|11⟩)/√2, so the two bits always agree.'},
+ {q:'Can measuring one half of an entangled pair let you send a message faster than light?',o:['Yes, instantly','Only over short distances','No, each side just sees random results','Only with a CNOT'],a:2,e:'Your outcome is random and cannot be chosen. The correlation only shows up when the two sides compare results over an ordinary channel.'},
+ {q:'Applying H twice in a row to |0⟩ gives:',o:['|1⟩','|+⟩','An even mix of 0 and 1','|0⟩'],a:3,e:'H is its own inverse. The two routes to |1⟩ cancel by interference and the arrow returns to the north pole.'},
+ {q:'How many complex amplitudes does a statevector simulator need for 3 qubits?',o:['3','6','8','9'],a:2,e:'n qubits need 2ⁿ amplitudes: 8 for three qubits. This doubling is why classical simulation gets hard so fast.'},
+ {q:'Which classical machine-learning operation is the closest analogue of the Born rule?',o:['ReLU activation','Dropout','Max pooling','Softmax normalisation'],a:3,e:'Both turn raw scores into probabilities by normalising. With amplitudes a = e^(s/2), the Born rule gives exactly softmax(s). Amplitudes can also be negative or complex, which allows interference.'},
+ {q:'In a quantum kernel method, how is the similarity of two data points measured?',o:['Euclidean distance between the raw features','The overlap |⟨φ(x)|φ(y)⟩|² of their encoded quantum states','The number of gates in the circuit','The number of qubits they share'],a:1,e:'Each point is encoded into a state by a feature-map circuit. The squared overlap of the two states plays the role of k(x, y) in an ordinary kernel method.'},
+ {q:'What does the parameter-shift rule let you do?',o:['Compute exact gradients of a circuit’s expectation value by running it at shifted angles','Remove noise from measurements','Reduce the number of qubits needed','Make gates faster'],a:0,e:'For rotation gates, ∂f/∂θ = [f(θ+π/2) − f(θ−π/2)] / 2. That gives exact gradients from circuit runs alone, which is what hardware can provide.'},
+ {q:'What is a Born machine?',o:['A classical network trained with quantum noise','A circuit whose measurement probabilities are trained to match a target distribution','A machine that runs Grover’s algorithm','A quantum memory device'],a:1,e:'Measuring a circuit samples from the Born-rule distribution |amplitude|². Tuning the circuit’s angles so that distribution matches data makes it a generative model.'},
+ {q:'In the quantum picture of PCA, what do the eigenvalues of the normalised covariance matrix ρ = C / trace(C) represent?',o:['The number of qubits needed','The explained-variance ratios, which are also measurement probabilities in the eigenbasis','The gate errors','The learning rate'],a:1,e:'ρ has trace one, so its eigenvalues sum to 1. They are the fractions of variance along each principal axis, and the probabilities of the outcomes when you measure in that eigenbasis.'}
+];
+let qi=0,score=0,tried=false,qorder=[];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function startQuiz(){qi=0;score=0;tried=false;qorder=QS.map(q=>({...q,idx:shuffle(q.o.map((_,i)=>i))}));renderQuiz();}
+function renderQuiz(){
+  const box=$('quizBox');
+  if(qi>=QS.length){box.innerHTML=`<div class="num">RESULT</div><div class="score">${score} / ${QS.length}</div><p>${score===QS.length?'Perfect. You are ready for the harder missions.':score>=6?'Solid grasp of the basics. Revisit the lesson for the ones you missed.':'A good start. Work through the lesson tabs and the missions, then try again.'}</p><button class="btn pri" id="qr">Try again</button>`;$('qr').onclick=startQuiz;return;}
+  const q=qorder[qi];tried=false;
+  box.innerHTML=`<div class="qprog">${QS.map((_,i)=>`<i class="${i<qi?'done':i===qi?'cur':''}"></i>`).join('')}</div><div class="small mono">Question ${qi+1} of ${QS.length} · score ${score}</div><p class="qtext">${q.q}</p><div class="opts" id="opts"></div><div id="fb"></div>`;
+  const o=$('opts');
+  q.idx.forEach(oi=>{const b=document.createElement('button');b.className='opt';b.textContent=q.o[oi];b.onclick=()=>{
+    if(oi===q.a){b.classList.add('good');if(!tried)score++;o.querySelectorAll('button').forEach(x=>x.disabled=true);
+      $('fb').innerHTML=`<div class="expl"><b>${tried?'Correct, though not on the first try.':'Correct.'}</b> ${q.e}</div><p><button class="btn pri" id="nx">${qi===QS.length-1?'See result':'Next question'}</button></p>`;
+      $('nx').onclick=()=>{qi++;renderQuiz();};$('nx').focus();
+    }else{tried=true;b.classList.add('bad');b.disabled=true;$('fb').innerHTML='<div class="expl">Not quite. Try another answer.</div>';}
+  };o.appendChild(b);});
+}
+
+/* ---------- compare ---------- */
+const HW=[
+ {n:'Superconducting',q:'Tiny circuit loop cooled until current flows without resistance',c:'About 10–20 millikelvin in a dilution fridge',g:'Tens of nanoseconds',co:'Around 100 µs, improving',cn:'Fixed 2D lattice of neighbours',noise:0.01,pro:'Very fast gates and chip-style fabrication make it the most widely deployed approach.',con:'Needs extreme cooling and tangled wiring, and coherence is short compared with atoms.'},
+ {n:'Trapped ion',q:'Individual charged atoms held in electromagnetic traps',c:'Ultra-high vacuum, lasers; ions are laser-cooled',g:'Microseconds to hundreds of µs',co:'Seconds or longer',cn:'Any-to-any within a chain',noise:0.003,pro:'Among the lowest error rates and very flexible connectivity.',con:'Slower gates and harder to scale to large chains.'},
+ {n:'Neutral atom',q:'Neutral atoms held in arrays of laser “tweezers”',c:'Vacuum chamber with lasers at microkelvin temperatures',g:'Around a microsecond',co:'About a second',cn:'Reconfigurable by moving atoms',noise:0.008,pro:'Large arrays of hundreds to thousands of qubits with movable connections.',con:'Atom loss, slower cycle times and ongoing work on gate fidelity.'},
+ {n:'Photonic',q:'Particles of light in waveguides and interferometers',c:'Mostly room temperature; detectors often cooled',g:'Limited by light speed, very fast',co:'Photons keep their state well, but can be lost',cn:'Set by the optical circuit',noise:0.02,pro:'Natural for networking and operates without cryogenic chips.',con:'Photon loss and the difficulty of making photons interact for two-qubit gates.'},
+ {n:'Silicon spin',q:'Spin of single electrons in silicon quantum dots',c:'Millikelvin to about a kelvin',g:'Nanoseconds to microseconds',co:'Micro- to milliseconds',cn:'Nearest neighbours, small footprint',noise:0.015,pro:'Tiny qubits built with semiconductor manufacturing techniques.',con:'Device-to-device variation and wiring for dense arrays.'}
+];
+let hwSel=-1;
+function renderCmp(){
+  $('cmpBody').innerHTML=HW.map((h,i)=>`<tr class="${i===hwSel?'sel':''}" data-i="${i}" tabindex="0"><td>${h.n}</td><td>${h.q}</td><td>${h.c}</td><td>${h.g}</td><td>${h.co}</td><td>${h.cn}</td><td class="mono">${(h.noise*100).toFixed(1)}%</td></tr>`).join('');
+  $('cmpBody').querySelectorAll('tr').forEach(r=>{
+    const go=()=>{hwSel=+r.dataset.i;const h=HW[hwSel];renderCmp();setNoise(h.noise);
+      $('cmpDetail').innerHTML=`<h3>${h.n}</h3><p style="margin:0 0 6px"><b>Strength:</b> ${h.pro}</p><p style="margin:0 0 10px"><b>Challenge:</b> ${h.con}</p><button class="btn pri" id="tryHw">Try it on the workbench</button> <span class="small">Loads ${(h.noise*100).toFixed(1)}% toy readout noise and a Bell pair.</span>`;
+      $('tryHw').onclick=()=>{loadSeq(2,[['H',0],['CX',0,1]]);setNoise(h.noise);measure();$('workbench').scrollIntoView({behavior:'smooth'});};};
+    r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};
+  });
+}
+
+/* ---------- init ---------- */
+renderMissions();renderLesson();startQuiz();renderCmp();
+pickMission(MISSIONS[0]);
+loadSeq(2,[['H',0],['CX',0,1]]);
+if(bx.ok){const b=bloch(runCols(nq,cols,COLS),nq,0);bx.jump(b);}
+})();
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+//QML-CORE-START
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());}
+function makeData(kind,seed){
+  const r=rng(seed),raw=[];
+  for(let i=0;i<40;i++){
+    if(kind==='moons'){
+      const a=Math.PI*r(),b=Math.PI*r();
+      raw.push({x:[Math.cos(a)+gauss(r)*.1,Math.sin(a)+gauss(r)*.1],y:1});
+      raw.push({x:[1-Math.cos(b)+gauss(r)*.1,.5-Math.sin(b)+gauss(r)*.1],y:-1});
+    }else if(kind==='circles'){
+      const a=2*Math.PI*r(),b=2*Math.PI*r();
+      raw.push({x:[.3*Math.cos(a)+gauss(r)*.05,.3*Math.sin(a)+gauss(r)*.05],y:1});
+      raw.push({x:[.8*Math.cos(b)+gauss(r)*.05,.8*Math.sin(b)+gauss(r)*.05],y:-1});
+    }else if(kind==='xor'){
+      for(let k=0;k<2;k++){const sx=r()<.5?-1:1,sy=r()<.5?-1:1;raw.push({x:[sx*(.15+.7*r()),sy*(.15+.7*r())],y:sx*sy});}
+    }else{
+      raw.push({x:[-.5+gauss(r)*.22,-.5+gauss(r)*.22],y:1});
+      raw.push({x:[.5+gauss(r)*.22,.5+gauss(r)*.22],y:-1});
+    }
+  }
+  const mn=[1e9,1e9],mx=[-1e9,-1e9];
+  raw.forEach(p=>{for(let k=0;k<2;k++){mn[k]=Math.min(mn[k],p.x[k]);mx[k]=Math.max(mx[k],p.x[k]);}});
+  raw.forEach(p=>{for(let k=0;k<2;k++)p.x[k]=.05+.9*(p.x[k]-mn[k])/(mx[k]-mn[k]);});
+  for(let i=raw.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[raw[i],raw[j]]=[raw[j],raw[i]];}
+  return {train:raw.slice(0,56),test:raw.slice(56)};
+}
+const ry=t=>{const c=Math.cos(t/2),s=Math.sin(t/2);return [c,0,-s,0,s,0,c,0];};
+const rz=t=>{const c=Math.cos(t/2),s=Math.sin(t/2);return [c,-s,0,0,0,0,c,s];};
+/* quantum feature map on 2 qubits (ZZ-style): H, RZ(2x), CX, RZ(2(pi-x1)(pi-x2)), CX, repeated */
+function qfeat(x1,x2,reps,sc){
+  const a=Math.PI*sc*x1,b=Math.PI*sc*x2,st=newState(2);
+  for(let r=0;r<reps;r++){
+    apply1(st,2,0,G.H);apply1(st,2,1,G.H);
+    apply1(st,2,0,rz(2*a));apply1(st,2,1,rz(2*b));
+    applyCX(st,2,0,1);apply1(st,2,1,rz(2*(Math.PI-a)*(Math.PI-b)));applyCX(st,2,0,1);
+  }
+  return st;
+}
+function kOverlap(a,b){let re=0,im=0;for(let i=0;i<4;i++){re+=a.re[i]*b.re[i]+a.im[i]*b.im[i];im+=a.re[i]*b.im[i]-a.im[i]*b.re[i];}return re*re+im*im;}
+function rbf(a,b,g){const dx=a[0]-b[0],dy=a[1]-b[1];return Math.exp(-g*(dx*dx+dy*dy));}
+function solve(A,b){
+  const n=b.length;A=A.map((r,i)=>[...r,b[i]]);
+  for(let i=0;i<n;i++){
+    let p=i;for(let k=i+1;k<n;k++)if(Math.abs(A[k][i])>Math.abs(A[p][i]))p=k;
+    [A[i],A[p]]=[A[p],A[i]];
+    for(let k=i+1;k<n;k++){const f=A[k][i]/A[i][i];for(let j=i;j<=n;j++)A[k][j]-=f*A[i][j];}
+  }
+  const x=new Array(n);
+  for(let i=n-1;i>=0;i--){let s=A[i][n];for(let j=i+1;j<n;j++)s-=A[i][j]*x[j];x[i]=s/A[i][i];}
+  return x;
+}
+function makeQK(train,reps,sc){const S=train.map(p=>qfeat(p.x[0],p.x[1],reps,sc));
+  return {gram:(i,j)=>kOverlap(S[i],S[j]),at:x=>{const s=qfeat(x[0],x[1],reps,sc);return S.map(t=>kOverlap(s,t));}};}
+function makeRK(train,g){return {gram:(i,j)=>rbf(train[i].x,train[j].x,g),at:x=>train.map(p=>rbf(x,p.x,g))};}
+function fitK(train,K,lam){
+  const n=train.length,A=[];
+  for(let i=0;i<n;i++){A.push([]);for(let j=0;j<n;j++)A[i].push(K.gram(i,j)+(i===j?lam:0));}
+  const al=solve(A,train.map(p=>p.y));
+  return {K,f:x=>{const k=K.at(x);let s=0;for(let i=0;i<n;i++)s+=al[i]*k[i];return s;}};
+}
+function accOf(f,pts){let c=0;for(const p of pts)if((f(p.x)>=0?1:-1)===p.y)c++;return c/pts.length;}
+/* Adam optimiser */
+function adamNew(n,lr){return {m:new Float64Array(n),v:new Float64Array(n),t:0,lr};}
+function adamStep(o,p,g){o.t++;const b1=.9,b2=.999;
+  for(let i=0;i<p.length;i++){o.m[i]=b1*o.m[i]+(1-b1)*g[i];o.v[i]=b2*o.v[i]+(1-b2)*g[i]*g[i];
+    const mh=o.m[i]/(1-Math.pow(b1,o.t)),vh=o.v[i]/(1-Math.pow(b2,o.t));p[i]-=o.lr*mh/(Math.sqrt(vh)+1e-8);}}
+/* variational quantum classifier, 2 qubits, data re-uploading, output <Z0> */
+function fq(x,th,L){
+  const st=newState(2);
+  for(let l=0;l<L;l++){
+    apply1(st,2,0,ry(Math.PI*x[0]));apply1(st,2,1,ry(Math.PI*x[1]));
+    const o=4*l;
+    apply1(st,2,0,ry(th[o]));apply1(st,2,0,rz(th[o+1]));apply1(st,2,1,ry(th[o+2]));apply1(st,2,1,rz(th[o+3]));
+    applyCX(st,2,0,1);
+  }
+  const r=st.re,m=st.im;
+  return (r[0]*r[0]+m[0]*m[0])+(r[1]*r[1]+m[1]*m[1])-(r[2]*r[2]+m[2]*m[2])-(r[3]*r[3]+m[3]*m[3]);
+}
+function vqcLossGrad(th,L,data){
+  const n=data.length,g=new Float64Array(th.length),f0=data.map(d=>fq(d.x,th,L));let loss=0;
+  for(let i=0;i<n;i++){const e=f0[i]-data[i].y;loss+=e*e;}
+  const sh=Math.PI/2;
+  for(let j=0;j<th.length;j++){
+    const t=th[j];let s=0;
+    for(let i=0;i<n;i++){th[j]=t+sh;const fp=fq(data[i].x,th,L);th[j]=t-sh;const fm=fq(data[i].x,th,L);s+=(f0[i]-data[i].y)*(fp-fm);}
+    th[j]=t;g[j]=s/n;
+  }
+  return {g,loss:loss/n};
+}
+/* tiny classical net: 2 -> 4 tanh -> 1 tanh (17 parameters) */
+function mlpF(p,x0,x1){x0=2*x0-1;x1=2*x1-1;let o=p[16];for(let j=0;j<4;j++)o+=p[12+j]*Math.tanh(p[2*j]*x0+p[2*j+1]*x1+p[8+j]);return Math.tanh(o);}
+function mlpLossGrad(p,data){
+  const g=new Float64Array(17);let loss=0;
+  for(const d of data){
+    const x0=2*d.x[0]-1,x1=2*d.x[1]-1,h=[];let o=p[16];
+    for(let j=0;j<4;j++){h[j]=Math.tanh(p[2*j]*x0+p[2*j+1]*x1+p[8+j]);o+=p[12+j]*h[j];}
+    const out=Math.tanh(o),e=out-d.y;loss+=e*e;const dout=2*e*(1-out*out);
+    g[16]+=dout;
+    for(let j=0;j<4;j++){g[12+j]+=dout*h[j];const dh=dout*p[12+j]*(1-h[j]*h[j]);g[2*j]+=dh*x0;g[2*j+1]+=dh*x1;g[8+j]+=dh;}
+  }
+  const n=data.length;for(let i=0;i<17;i++)g[i]/=n;
+  return {g,loss:loss/n};
+}
+//QML-CORE-END
+
+/* ---------- shared drawing helpers ---------- */
+const TEAL=[31,111,120],AMB=[200,120,42],PAPER=[248,243,231];
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+function valColor(v){v=Math.max(-1,Math.min(1,v));return v>=0?mix(PAPER,AMB,v):mix(PAPER,TEAL,-v);}
+const W=360;
+function ctxOf(id,w,h){const c=$(id);c.width=w||W;c.height=h||W;return c.getContext('2d');}
+const offc=document.createElement('canvas');const NG=36;offc.width=offc.height=NG;const offx=offc.getContext('2d');
+function drawMap(ctx,fun,train,test){
+  const img=offx.createImageData(NG,NG);
+  for(let iy=0;iy<NG;iy++)for(let ix=0;ix<NG;ix++){
+    const v=fun([(ix+.5)/NG,1-(iy+.5)/NG]);const c=valColor(v*.85);const k=4*(iy*NG+ix);
+    img.data[k]=c[0];img.data[k+1]=c[1];img.data[k+2]=c[2];img.data[k+3]=255;
+  }
+  offx.putImageData(img,0,0);
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(offc,0,0,W,W);
+  const dot=(p,hollow)=>{const cx=p.x[0]*W,cy=(1-p.x[1])*W;ctx.beginPath();ctx.arc(cx,cy,5.5,0,7);
+    const col=p.y>0?'rgb(200,120,42)':'rgb(31,111,120)';
+    if(hollow){ctx.fillStyle='#fffdf7';ctx.fill();ctx.lineWidth=2.2;ctx.strokeStyle=col;ctx.stroke();}
+    else{ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle='#1f2a37';ctx.stroke();}};
+  train.forEach(p=>dot(p,false));test.forEach(p=>dot(p,true));
+}
+const pct=v=>Math.round(v*100)+'%';
+
+/* =====================================================
+   05  shared maths mini-widgets
+   ===================================================== */
+// (a) softmax == Born rule
+const sm=[1,0,-1];
+function renderSm(){
+  const e=sm.map(Math.exp),Z=e.reduce((a,b)=>a+b,0),soft=e.map(v=>v/Z);
+  const amp=sm.map(s=>Math.exp(s/2)),N2=amp.reduce((a,b)=>a+b*b,0),born=amp.map(a=>a*a/N2);
+  $('smOut').innerHTML=sm.map((s,i)=>`<div class="srow2"><span class="mono">class ${i}</span>
+    <div class="bars"><i class="pb" style="width:${soft[i]*100}%"></i><i class="mb" style="width:${born[i]*100}%"></i></div>
+    <span class="mono">${soft[i].toFixed(3)} / ${born[i].toFixed(3)}</span></div>`).join('');
+  $('smAmp').textContent='amplitudes a = ['+amp.map(a=>(a/Math.sqrt(N2)).toFixed(3)).join(', ')+']';
+}
+document.querySelectorAll('.smS').forEach((el,i)=>el.addEventListener('input',()=>{sm[i]=+el.value;$('smV'+i).textContent=sm[i].toFixed(1);renderSm();}));
+renderSm();
+
+// (b) parameter-shift rule on RY(theta)|0>, <Z> = cos(theta), computed with the real simulator
+function fRY(t){const st=newState(1);apply1(st,1,0,ry(t));return bloch(st,1,0).z;}
+function renderPS(){
+  const t=+$('psT').value*Math.PI/180;$('psTv').textContent=(t/Math.PI).toFixed(2)+'π';
+  const eps=1e-3,fd=(fRY(t+eps)-fRY(t-eps))/(2*eps),ps=(fRY(t+Math.PI/2)-fRY(t-Math.PI/2))/2,an=-Math.sin(t);
+  $('psOut').innerHTML=`<div>f(θ) = ⟨Z⟩ = <b class="mono">${fRY(t).toFixed(4)}</b></div>
+   <div>finite difference, ε = 0.001: <b class="mono">${fd.toFixed(4)}</b></div>
+   <div>parameter-shift, two runs at θ ± π/2: <b class="mono">${ps.toFixed(4)}</b></div>
+   <div>exact −sin θ: <b class="mono">${an.toFixed(4)}</b></div>`;
+  const ctx=ctxOf('psC',420,170),w=420,h=170;ctx.clearRect(0,0,w,h);
+  const X=a=>20+a/(2*Math.PI)*(w-40),Y=v=>h/2-v*(h/2-18);
+  ctx.strokeStyle='#d9ceb7';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(20,Y(0));ctx.lineTo(w-20,Y(0));ctx.stroke();
+  ctx.strokeStyle='#1f6f78';ctx.lineWidth=2.2;ctx.beginPath();
+  for(let a=0;a<=2*Math.PI+1e-9;a+=.05){const x=X(a),y=Y(Math.cos(a));a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}ctx.stroke();
+  const pts=[[t,'#b4476b',6],[t+Math.PI/2,'#c8782a',4.5],[t-Math.PI/2,'#c8782a',4.5]];
+  pts.forEach(([a,c,r])=>{let aa=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);ctx.beginPath();ctx.arc(X(aa),Y(Math.cos(aa)),r,0,7);ctx.fillStyle=c;ctx.fill();});
+  ctx.fillStyle='#6b6557';ctx.font='11px IBM Plex Mono, monospace';ctx.fillText('f(θ)=cos θ   ● your θ   ● the two shifted runs',24,h-6);
+}
+$('psT').addEventListener('input',renderPS);renderPS();
+
+// (c) state-space growth
+function fmtBytes(b){const u=['B','KiB','MiB','GiB','TiB','PiB','EiB','ZiB'];let i=0;while(b>=1024&&i<u.length-1){b/=1024;i++;}return b.toFixed(b<10?1:0)+' '+u[i];}
+function renderDim(){
+  const n=+$('dimN').value;$('dimNv').textContent=n;const d=Math.pow(2,n);
+  $('dimOut').innerHTML=`<div>n qubits → <b class="mono">2<sup>${n}</sup> = ${d<1e15?d.toLocaleString('en-US'):d.toExponential(2)}</b> amplitudes</div>
+   <div>Statevector memory (16 bytes each): <b class="mono">${fmtBytes(16*d)}</b></div>
+   <div class="small">${n<=4?'This lab simulates up to 4 qubits: 16 amplitudes.':n<=20?'Still easy on a laptop.':n<=32?'Around the limit of one big machine’s RAM.':'Far beyond what any single machine can store as a full statevector.'}</div>`;
+}
+$('dimN').addEventListener('input',renderDim);renderDim();
+
+/* =====================================================
+   06  quantum kernel
+   ===================================================== */
+let kd=null;
+const kOrder=()=>kd.train.map((p,i)=>i).sort((a,b)=>kd.train[a].y-kd.train[b].y);
+function kRun(newData){
+  const kind=$('kData').value;
+  if(newData||!kd||kd.kind!==kind){
+    const seed=newData?Math.floor(Math.random()*1e6):7;
+    kd={kind,seed,...makeData(kind,seed)};
+  }
+  const reps=+$('kReps').value,sc=+$('kScale').value,gm=+$('kGamma').value;
+  $('kRepsV').textContent=reps;$('kScaleV').textContent=sc.toFixed(2);$('kGammaV').textContent=gm;
+  const QK=makeQK(kd.train,reps,sc),RK=makeRK(kd.train,gm);
+  const qm=fitK(kd.train,QK,0.05),rm=fitK(kd.train,RK,0.05);
+  const useQ=$('kKind').value==='q',m=useQ?qm:rm,K=useQ?QK:RK;
+  drawMap(ctxOf('kMap'),x=>m.f(x),kd.train,kd.test);
+  // Gram matrix, points sorted by class
+  const ord=kOrder(),n=ord.length,gc=ctxOf('kGram'),cs=W/n;
+  for(let a=0;a<n;a++)for(let b=0;b<n;b++){const v=K.gram(ord[a],ord[b]);const c=mix(PAPER,TEAL,Math.min(1,v));gc.fillStyle=`rgb(${c[0]},${c[1]},${c[2]})`;gc.fillRect(b*cs,a*cs,cs+.6,cs+.6);}
+  const split=ord.filter(i=>kd.train[i].y<0).length;
+  gc.strokeStyle='#b4476b';gc.lineWidth=1.5;gc.setLineDash([4,3]);gc.beginPath();gc.moveTo(split*cs,0);gc.lineTo(split*cs,W);gc.moveTo(0,split*cs);gc.lineTo(W,split*cs);gc.stroke();gc.setLineDash([]);
+  const ac=(f,pts)=>pct(accOf(f,pts));
+  $('kStats').innerHTML=`<span class="tag${useQ?'':' off'}">Quantum kernel · train ${ac(qm.f,kd.train)} · test ${ac(qm.f,kd.test)}</span>
+    <span class="tag${useQ?' off':''}">RBF kernel · train ${ac(rm.f,kd.train)} · test ${ac(rm.f,kd.test)}</span>`;
+  $('kQRow').style.display=useQ?'contents':'none';$('kRRow').style.display=useQ?'none':'contents';
+}
+['kData','kKind','kReps','kScale','kGamma'].forEach(id=>$(id).addEventListener('input',()=>kRun(false)));
+$('kData').addEventListener('change',()=>{kd=null;kRun(false);});
+$('kNew').onclick=()=>kRun(true);
+kRun(false);
+
+/* =====================================================
+   07  variational quantum classifier vs classical net
+   ===================================================== */
+const V={data:null,th:null,p:null,aq:null,ac:null,epoch:0,hq:[],hc:[],running:false,L:3,raf:0,MAXE:300};
+function vReset(newData){
+  const kind=$('vData').value;
+  if(newData||!V.data||V.kind!==kind){V.kind=kind;V.seed=newData?Math.floor(Math.random()*1e6):(V.seed||11);V.data=makeData(kind,V.seed);}
+  V.L=+$('vLayers').value;$('vLayersV').textContent=V.L;
+  const lr=+$('vLr').value;$('vLrV').textContent=lr.toFixed(2);
+  const r=rng(V.seed+99);
+  V.th=new Float64Array(4*V.L).map(()=>(r()-.5)*2);V.p=new Float64Array(17).map(()=>(r()-.5)*1.5);
+  V.aq=adamNew(V.th.length,lr);V.ac=adamNew(17,lr);V.epoch=0;V.hq=[];V.hc=[];
+  $('vParams').textContent=`${V.th.length} quantum parameters vs 17 classical`;
+  vDraw();
+}
+function vStep(){
+  const q=vqcLossGrad(V.th,V.L,V.data.train);adamStep(V.aq,V.th,q.g);
+  const c=mlpLossGrad(V.p,V.data.train);adamStep(V.ac,V.p,c.g);
+  V.epoch++;V.hq.push(q.loss);V.hc.push(c.loss);
+}
+function vDraw(){
+  const showQ=$('vShow').value==='q';
+  const fq1=x=>fq(x,V.th,V.L),fc1=x=>mlpF(V.p,x[0],x[1]);
+  drawMap(ctxOf('vMap'),showQ?fq1:fc1,V.data.train,V.data.test);
+  // loss plot
+  const w=420,h=200,ctx=ctxOf('vLoss',w,h);ctx.clearRect(0,0,w,h);
+  const mx=Math.max(1.05,...V.hq,...V.hc),X=i=>34+i/V.MAXE*(w-46),Y=v=>h-24-v/mx*(h-40);
+  ctx.strokeStyle='#d9ceb7';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(34,Y(0));ctx.lineTo(w-8,Y(0));ctx.moveTo(34,12);ctx.lineTo(34,Y(0));ctx.stroke();
+  ctx.fillStyle='#6b6557';ctx.font='11px IBM Plex Mono, monospace';ctx.fillText('0',20,Y(0)+4);ctx.fillText(mx.toFixed(1),6,Y(mx)+12);ctx.fillText('epoch → '+V.MAXE,w-96,h-6);
+  const line=(arr,c)=>{ctx.strokeStyle=c;ctx.lineWidth=2.2;ctx.beginPath();arr.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));ctx.stroke();};
+  line(V.hc,'#1f2a37');line(V.hq,'#8a4f7d');
+  ctx.fillStyle='#8a4f7d';ctx.fillRect(44,14,12,4);ctx.fillStyle='#1f2a37';ctx.fillText('quantum circuit',60,19);
+  ctx.fillRect(160,14,12,4);ctx.fillText('classical net',176,19);
+  const A=(f,pts)=>pct(accOf(f,pts));
+  const lq=V.hq.length?V.hq[V.hq.length-1].toFixed(3):'—',lc=V.hc.length?V.hc[V.hc.length-1].toFixed(3):'—';
+  $('vStats').innerHTML=`<span class="tag">epoch ${V.epoch}</span>
+   <span class="tag${showQ?'':' off'}">Quantum · loss ${lq} · train ${A(fq1,V.data.train)} · test ${A(fq1,V.data.test)}</span>
+   <span class="tag${showQ?' off':''}">Classical · loss ${lc} · train ${A(fc1,V.data.train)} · test ${A(fc1,V.data.test)}</span>`;
+}
+function vLoop(){
+  if(!V.running)return;
+  for(let i=0;i<2&&V.epoch<V.MAXE;i++)vStep();
+  vDraw();
+  if(V.epoch>=V.MAXE){V.running=false;$('vRun').textContent='▶ Train';return;}
+  V.raf=requestAnimationFrame(vLoop);
+}
+$('vRun').onclick=()=>{
+  if(V.running){V.running=false;$('vRun').textContent='▶ Train';return;}
+  if(V.epoch>=V.MAXE)vReset(false);
+  V.running=true;$('vRun').textContent='❚❚ Pause';V.raf=requestAnimationFrame(vLoop);
+};
+$('vStepBtn').onclick=()=>{if(V.epoch<V.MAXE){vStep();vDraw();}};
+$('vReset').onclick=()=>{V.running=false;$('vRun').textContent='▶ Train';vReset(false);};
+$('vNew').onclick=()=>{V.running=false;$('vRun').textContent='▶ Train';vReset(true);};
+$('vData').addEventListener('change',()=>{V.running=false;$('vRun').textContent='▶ Train';V.data=null;vReset(false);});
+$('vLayers').addEventListener('input',()=>{V.running=false;$('vRun').textContent='▶ Train';vReset(false);});
+$('vLr').addEventListener('input',()=>{const lr=+$('vLr').value;$('vLrV').textContent=lr.toFixed(2);if(V.aq){V.aq.lr=lr;V.ac.lr=lr;}});
+$('vShow').addEventListener('change',vDraw);
+vReset(false);
+})();
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+//QML2-CORE-START
+function rng2(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss2(r){return Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());}
+const ryM=t=>{const c=Math.cos(t/2),s=Math.sin(t/2);return [c,0,-s,0,s,0,c,0];};
+/* ---- Born machine: n qubits, L layers of (RY on every qubit, CNOT ring), then a final RY layer ---- */
+const BM_N=3;
+function bmProbs(th,L){
+  const n=BM_N,st=newState(n);let k=0;
+  for(let l=0;l<L;l++){
+    for(let q=0;q<n;q++)apply1(st,n,q,ryM(th[k++]));
+    for(let q=0;q<n;q++)applyCX(st,n,q,(q+1)%n);
+  }
+  for(let q=0;q<n;q++)apply1(st,n,q,ryM(th[k++]));
+  return probs(st);
+}
+const bmCount=L=>BM_N*(L+1);
+function bmSample(p,S,r){const out=new Float64Array(p.length);for(let s=0;s<S;s++){let u=r(),k=0,a=p[0];while(k<p.length-1&&u>a){k++;a+=p[k];}out[k]++;}for(let i=0;i<out.length;i++)out[i]/=S;return out;}
+/* loss = sum (p-t)^2 ; gradient via parameter shift on every probability */
+function bmLossGrad(th,L,t,shots,r){
+  const est=q=>shots?bmSample(bmProbs(q,L),shots,r):bmProbs(q,L);
+  const p=est(th);let loss=0;for(let i=0;i<p.length;i++)loss+=(p[i]-t[i])**2;
+  const g=new Float64Array(th.length),sh=Math.PI/2;
+  for(let j=0;j<th.length;j++){
+    const x=th[j];th[j]=x+sh;const pp=est(th);th[j]=x-sh;const pm=est(th);th[j]=x;
+    let s=0;for(let i=0;i<p.length;i++)s+=2*(p[i]-t[i])*(pp[i]-pm[i])/2;g[j]=s;
+  }
+  return {g,loss};
+}
+function bmTarget(kind,seed){
+  const t=new Float64Array(8);
+  if(kind==='ghz'){t[0]=.5;t[7]=.5;}
+  else if(kind==='peaks'){t[1]=.4;t[6]=.4;t[0]=.1;t[7]=.1;}
+  else if(kind==='bump'){const C=[1,7,21,35,35,21,7,1];for(let i=0;i<8;i++)t[i]=C[i]/128;}
+  else if(kind==='skew'){let z=0;for(let i=0;i<8;i++){t[i]=Math.pow(.6,i);z+=t[i];}for(let i=0;i<8;i++)t[i]/=z;}
+  else{const r=rng2(seed);let z=0;for(let i=0;i<8;i++){t[i]=Math.pow(r(),2)+.01;z+=t[i];}for(let i=0;i<8;i++)t[i]/=z;}
+  return t;
+}
+function tvDist(p,t){let s=0;for(let i=0;i<p.length;i++)s+=Math.abs(p[i]-t[i]);return s/2;}
+function klDiv(t,p){let s=0;for(let i=0;i<t.length;i++)if(t[i]>0)s+=t[i]*Math.log(t[i]/Math.max(p[i],1e-6));return s;}
+function adamNew2(n,lr){return {m:new Float64Array(n),v:new Float64Array(n),t:0,lr};}
+function adamStep2(o,p,g){o.t++;const b1=.9,b2=.999;
+  for(let i=0;i<p.length;i++){o.m[i]=b1*o.m[i]+(1-b1)*g[i];o.v[i]=b2*o.v[i]+(1-b2)*g[i]*g[i];
+    p[i]-=o.lr*(o.m[i]/(1-Math.pow(b1,o.t)))/(Math.sqrt(o.v[i]/(1-Math.pow(b2,o.t)))+1e-8);}}
+
+/* ---- quantum-PCA picture: covariance -> density matrix -> purified 2-qubit circuit ---- */
+function cov2(pts){
+  let mx=0,my=0;pts.forEach(p=>{mx+=p[0];my+=p[1];});mx/=pts.length;my/=pts.length;
+  let a=0,b=0,d=0;pts.forEach(p=>{const x=p[0]-mx,y=p[1]-my;a+=x*x;b+=x*y;d+=y*y;});
+  const n=pts.length;return {a:a/n,b:b/n,d:d/n};
+}
+function pcaInfo(C){
+  const T=C.a+C.d,R=Math.sqrt((C.a-C.d)**2+4*C.b*C.b);
+  return {T,l1:(T+R)/(2*T),l2:(T-R)/(2*T),phi:.5*Math.atan2(2*C.b,C.a-C.d),rx:2*C.b/T,rz:(C.a-C.d)/T};
+}
+function purify(info){
+  const st=newState(2),al=Math.atan2(Math.sqrt(Math.max(info.l2,0)),Math.sqrt(info.l1));
+  apply1(st,2,1,ryM(2*al));applyCX(st,2,1,0);apply1(st,2,0,ryM(2*info.phi));
+  return st;
+}
+//QML2-CORE-END
+
+const TEAL='#1f6f78',AMB='#c8782a',PLUM='#8a4f7d',INK='#1f2a37';
+function ctxOf(id,w,h){const c=$(id);c.width=w;c.height=h;return c.getContext('2d');}
+const pad=(n,L)=>n.toString(2).padStart(3,'0');
+
+/* =====================================================
+   08  Born machine
+   ===================================================== */
+const B={th:null,opt:null,t:null,epoch:0,hist:[],running:false,L:2,MAXE:250,r:rng2(5)};
+function bReset(){
+  B.L=+$('bLayers').value;$('bLayersV').textContent=B.L;
+  const lr=+$('bLr').value;$('bLrV').textContent=lr.toFixed(2);
+  B.t=bmTarget($('bTarget').value,3);
+  const r=rng2(21);B.th=new Float64Array(bmCount(B.L)).map(()=>(r()-.5)*2);
+  B.opt=adamNew2(B.th.length,lr);B.epoch=0;B.hist=[];B.r=rng2(77);
+  $('bParams').textContent=B.th.length+' rotation angles';
+  bDraw();
+}
+function bStep(){
+  const shots=+$('bShots').value;
+  const o=bmLossGrad(B.th,B.L,B.t,shots,B.r);
+  adamStep2(B.opt,B.th,o.g);
+  B.epoch++;B.hist.push(tvDist(bmProbs(B.th,B.L),B.t));
+}
+function bDraw(){
+  const p=bmProbs(B.th,B.L);
+  const w=440,h=230,c=ctxOf('bBars',w,h);c.clearRect(0,0,w,h);
+  const x0=30,bw=(w-x0-10)/8,base=h-34,top=16,mx=Math.max(.55,...B.t,...p)*1.05;
+  c.strokeStyle='#d9ceb7';c.beginPath();c.moveTo(x0,base);c.lineTo(w-6,base);c.stroke();
+  for(let i=0;i<8;i++){
+    const x=x0+i*bw,ht=v=>v/mx*(base-top);
+    c.fillStyle='rgba(31,42,55,.28)';c.fillRect(x+4,base-ht(B.t[i]),bw/2-4,ht(B.t[i]));
+    c.fillStyle=PLUM;c.fillRect(x+bw/2,base-ht(p[i]),bw/2-4,ht(p[i]));
+    c.fillStyle='#6b6557';c.font='11px IBM Plex Mono, monospace';c.textAlign='center';c.fillText(pad(i),x+bw/2,base+14);
+  }
+  c.textAlign='left';c.fillStyle=INK;c.fillRect(x0,6,10,8);c.fillStyle='#fff';c.fillStyle='rgba(31,42,55,.28)';
+  c.fillStyle='rgba(31,42,55,.28)';c.fillRect(34,6,10,8);c.fillStyle='#6b6557';c.fillText('target',48,14);
+  c.fillStyle=PLUM;c.fillRect(104,6,10,8);c.fillStyle='#6b6557';c.fillText('circuit (Born rule)',118,14);c.fillText('measurement outcome (q0 q1 q2)',x0+90,h-6);
+  // loss curve
+  const lw=440,lh=170,l=ctxOf('bLoss',lw,lh);l.clearRect(0,0,lw,lh);
+  const X=i=>34+i/B.MAXE*(lw-46),Y=v=>lh-24-v*(lh-40);
+  l.strokeStyle='#d9ceb7';l.beginPath();l.moveTo(34,Y(0));l.lineTo(lw-8,Y(0));l.moveTo(34,12);l.lineTo(34,Y(0));l.stroke();
+  l.fillStyle='#6b6557';l.font='11px IBM Plex Mono, monospace';l.fillText('0',20,Y(0)+4);l.fillText('1',20,Y(1)+4);l.fillText('epoch → '+B.MAXE,lw-96,lh-6);l.fillText('total-variation distance to target',44,14);
+  l.strokeStyle=PLUM;l.lineWidth=2.2;l.beginPath();B.hist.forEach((v,i)=>i?l.lineTo(X(i),Y(v)):l.moveTo(X(i),Y(v)));l.stroke();
+  $('bStats').innerHTML=`<span class="tag">epoch ${B.epoch}</span><span class="tag">distance ${tvDist(p,B.t).toFixed(3)}</span><span class="tag">KL(target‖model) ${klDiv(B.t,p).toFixed(3)}</span>`;
+}
+function bLoop(){
+  if(!B.running)return;
+  for(let i=0;i<2&&B.epoch<B.MAXE;i++)bStep();
+  bDraw();
+  if(B.epoch>=B.MAXE){B.running=false;$('bRun').textContent='▶ Train';return;}
+  requestAnimationFrame(bLoop);
+}
+const bStop=()=>{B.running=false;$('bRun').textContent='▶ Train';};
+$('bRun').onclick=()=>{if(B.running){bStop();return;}if(B.epoch>=B.MAXE)bReset();B.running=true;$('bRun').textContent='❚❚ Pause';requestAnimationFrame(bLoop);};
+$('bStepBtn').onclick=()=>{if(B.epoch<B.MAXE){bStep();bDraw();}};
+$('bReset').onclick=()=>{bStop();bReset();};
+['bTarget','bLayers','bShots'].forEach(id=>$(id).addEventListener('input',()=>{bStop();bReset();}));
+$('bLr').addEventListener('input',()=>{const lr=+$('bLr').value;$('bLrV').textContent=lr.toFixed(2);if(B.opt)B.opt.lr=lr;});
+bReset();
+
+/* =====================================================
+   09  quantum PCA picture
+   ===================================================== */
+const Z=(()=>{const r=rng2(31),a=[];for(let i=0;i<140;i++)a.push([gauss2(r),gauss2(r)]);return a;})();
+let pcaShots=null;
+function pRun(){
+  const ang=+$('pAng').value*Math.PI/180,s1=+$('pS1').value,s2=+$('pS2').value;
+  $('pAngV').textContent=$('pAng').value+'°';$('pS1V').textContent=s1.toFixed(2);$('pS2V').textContent=s2.toFixed(2);
+  const ca=Math.cos(ang),sa=Math.sin(ang);
+  const pts=Z.map(z=>[ca*s1*z[0]-sa*s2*z[1],sa*s1*z[0]+ca*s2*z[1]]);
+  const C=cov2(pts),I=pcaInfo(C),st=purify(I),b=bloch(st,2,0),len=Math.hypot(b.x,b.y,b.z);
+  // data panel
+  const W=360,c=ctxOf('pData',W,W),S=W/6,cx=W/2,cy=W/2;
+  c.clearRect(0,0,W,W);c.strokeStyle='#e5dcc6';c.lineWidth=1;c.beginPath();c.moveTo(0,cy);c.lineTo(W,cy);c.moveTo(cx,0);c.lineTo(cx,W);c.stroke();
+  pts.forEach(p=>{c.beginPath();c.arc(cx+p[0]*S,cy-p[1]*S,3.2,0,7);c.fillStyle='rgba(31,111,120,.55)';c.fill();});
+  const sd1=Math.sqrt(I.l1*I.T),sd2=Math.sqrt(I.l2*I.T);
+  const ax=(phi,len,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.beginPath();c.moveTo(cx-Math.cos(phi)*len*S,cy+Math.sin(phi)*len*S);c.lineTo(cx+Math.cos(phi)*len*S,cy-Math.sin(phi)*len*S);c.stroke();};
+  ax(I.phi,2*sd1,AMB,3.5);ax(I.phi+Math.PI/2,2*sd2,PLUM,3.5);
+  c.fillStyle='#6b6557';c.font='11px IBM Plex Mono, monospace';c.fillText('principal axes (length ∝ √eigenvalue)',10,16);
+  // Bloch disk panel (x horizontal, z vertical)
+  const d=ctxOf('pDisk',W,W),R=140;d.clearRect(0,0,W,W);
+  d.strokeStyle='#8d8470';d.lineWidth=1.5;d.beginPath();d.arc(cx,cy,R,0,7);d.stroke();
+  d.strokeStyle='#e5dcc6';d.beginPath();d.moveTo(cx-R,cy);d.lineTo(cx+R,cy);d.moveTo(cx,cy-R);d.lineTo(cx,cy+R);d.stroke();
+  d.fillStyle='#6b6557';d.font='12px IBM Plex Mono, monospace';d.textAlign='center';d.fillText('|0⟩',cx,cy-R-6);d.fillText('|1⟩',cx,cy+R+15);d.textAlign='left';d.fillText('|+⟩',cx+R+4,cy+4);d.fillText('|−⟩',cx-R-30,cy+4);
+  const ex=cx+b.x*R,ey=cy-b.z*R;
+  d.strokeStyle=len>.98?TEAL:AMB;d.lineWidth=3.5;d.beginPath();d.moveTo(cx,cy);d.lineTo(ex,ey);d.stroke();d.beginPath();d.arc(ex,ey,6,0,7);d.fillStyle='#b4476b';d.fill();
+  d.fillStyle='#6b6557';d.fillText('Bloch x–z plane. Arrow = data qubit’s reduced state',10,16);
+  // numbers
+  const p0=probs(st).slice(0,2).reduce((a,v)=>a+v,0);
+  const rot=newState(2);rot.re.set(st.re);rot.im.set(st.im);apply1(rot,2,0,ryM(-2*I.phi));const q0=probs(rot).slice(0,2).reduce((a,v)=>a+v,0);
+  $('pOut').innerHTML=`<div>Covariance C = [[${C.a.toFixed(2)}, ${C.b.toFixed(2)}], [${C.b.toFixed(2)}, ${C.d.toFixed(2)}]],  trace ${I.T.toFixed(2)}</div>
+   <div>Density matrix ρ = C / trace(C). Its eigenvalues are the <b>explained-variance ratios</b>: <b class="mono">${(I.l1*100).toFixed(1)}%</b> and <b class="mono">${(I.l2*100).toFixed(1)}%</b></div>
+   <div>Reduced-state Bloch length = λ₁ − λ₂ = <b class="mono">${len.toFixed(3)}</b> (simulated: <span class="mono">${len.toFixed(3)}</span>, formula: <span class="mono">${(I.l1-I.l2).toFixed(3)}</span>)</div>
+   <div>Purity Tr ρ² = <b class="mono">${((1+len*len)/2).toFixed(3)}</b>. A round cloud gives 0.5 (maximally mixed). A thin line gives 1.</div>
+   <div>Measure the data qubit as it is: P(0) = <b class="mono">${p0.toFixed(3)}</b>. After rotating into the principal-axis basis: P(0) = <b class="mono">${q0.toFixed(3)}</b> = λ₁.</div>
+   <div id="pShots" class="small"></div>`;
+  pcaShots={q0,r:rng2(Math.floor(Math.random()*1e6))};
+}
+['pAng','pS1','pS2'].forEach(id=>$(id).addEventListener('input',pRun));
+$('pMeas').onclick=()=>{
+  if(!pcaShots)return;const S=1024;let k=0;for(let s=0;s<S;s++)if(pcaShots.r()<pcaShots.q0)k++;
+  $('pShots').innerHTML=`1024 shots in the principal basis: <b class="mono">${(k/S*100).toFixed(1)}%</b> zeros, <b class="mono">${((S-k)/S*100).toFixed(1)}%</b> ones. A few hundred shots already estimate the explained variance.`;
+};
+pRun();
+})();
+</script>
+</body>
+</html>
